@@ -57,11 +57,20 @@ export const everythingAsSteps = (shop) => [
 const text = (value) => String(value ?? '').trim();
 const amount = (value) => round(value, 2);
 
+const UNIT_NAMES = {
+  kg: ['kgs', 'kilo', 'kilos'], litre: ['l', 'ltr', 'liter', 'litres'], piece: ['pc', 'pcs', 'pieces'], packet: ['pack', 'packs', 'packets', 'pkt'],
+  bottle: ['bottles'], bag: ['bags'], box: ['boxes'],
+};
+export const readUnit = (unit) => {
+  const typed = text(unit).toLowerCase();
+  return Object.keys(UNIT_NAMES).find((name) => name === typed || UNIT_NAMES[name].includes(typed)) || text(unit) || 'piece';
+};
+
 const readers = {
   products: (p) => ({
     ...p,
     name: text(p.name),
-    unit: text(p.unit) || 'piece',
+    unit: readUnit(p.unit),
     barcode: text(p.barcode),
     supplierId: p.supplierId == null ? '' : String(p.supplierId),
     price: amount(p.price),
@@ -100,8 +109,25 @@ export const readShop = (saved) => ({
   ...Object.fromEntries(LISTS.map((list) => [list, readList(list, Array.isArray(saved[list]) ? saved[list] : [])])),
 });
 
+// A copy that is damaged or made by hand is refused as a whole, before it replaces a shop.
+export const isShop = (saved) => {
+  const has = (list, check) => Array.isArray(saved?.[list]) && saved[list].every((x) => x && typeof x === 'object' && x.id != null && check(x));
+  const amount = (value) => Number.isFinite(value) && Math.abs(value) < 1e9;
+  const named = (x) => typeof x.name === 'string';
+  const dated = (x) => !Number.isNaN(Date.parse(x.createdAt));
+  const line = (l) => l && named(l) && amount(l.qty) && amount(l.price);
+  return saved?.business !== null && typeof saved?.business === 'object'
+    && ['name', 'fullName', 'location', 'phone', 'gst'].every((key) => ['string', 'undefined'].includes(typeof saved.business[key]))
+    && has('products', (p) => named(p) && amount(p.price) && amount(p.stock))
+    && has('customers', (c) => named(c) && amount(c.due) && Array.isArray(c.transactions) && c.transactions.every((x) => x && amount(x.amount)))
+    && has('suppliers', named)
+    && has('bills', (b) => amount(b.total) && dated(b) && Array.isArray(b.items) && b.items.every(line))
+    && has('manualEntries', (e) => amount(e.amount) && dated(e))
+    && LISTS.every((list) => new Set(saved[list].map((x) => String(x.id))).size === saved[list].length);
+};
+
 // ---- Stock ----------------------------------------------------------------
-export const isLoose = (unit) => /^(kg|litre)$/i.test(unit);
+export const isLoose = (unit) => unit === 'kg' || unit === 'litre';
 export const inStock = (p) => Math.max(0, p.stock);
 export const isLow = (p) => inStock(p) <= p.minStock;
 // A jar is full at three times the level where the owner wants a reminder.
@@ -110,27 +136,31 @@ export const fillLevel = (p, taken = 0) => Math.min(1, Math.max(0, (inStock(p) -
 export const lineTotal = (line) => line.total ?? sum([line.price * line.qty]);
 export const billTotal = (lines) => sum(lines.map(lineTotal));
 
-export function saveItem(shop, item) {
-  const old = shop.products.find((p) => p.id === item.id);
+// For an item that exists, `given` holds only what the person changed. Anything else may have moved on since.
+export function saveItem(shop, given) {
+  const old = shop.products.find((p) => p.id === given.id);
+  const item = { ...old, ...given };
   if (!item.name.trim()) throw new ShopError('err.name');
   if (!(item.price > 0)) throw new ShopError('err.price');
   if (shop.products.some((p) => p.id !== item.id && same(p.name, item.name))) throw new ShopError('err.sameItem', { name: item.name });
   if (item.barcode && shop.products.some((p) => p.id !== item.id && p.barcode === item.barcode)) throw new ShopError('err.sameBarcode');
-  const { id, stock, ...fields } = item;
+  const { id, stock, ...fields } = given;
   if (!old) return [{ list: 'products', id, set: { ...fields, name: item.name.trim(), stock } }];
   const set = Object.fromEntries(Object.entries(fields).filter(([key, value]) => old[key] !== value));
-  const by = round(stock - old.stock, 3);
+  const by = stock === undefined ? 0 : round(stock - old.stock, 3);
   return Object.keys(set).length || by ? [{ list: 'products', id, set, ...(by && { add: { stock: by } }) }] : [];
 }
 
-export function addStock(shop, { id, qty, cost }) {
+// `once` is the id of this delivery, so pressing the button twice adds it once.
+export function addStock(shop, { id, qty, cost, once }) {
   const item = shop.products.find((p) => p.id === id);
+  if (item && once && item.lastDelivery === once) return [];
   if (!item || !(qty > 0)) throw new ShopError('err.qty');
-  if (!cost) return [{ list: 'products', id, add: { stock: qty } }];
+  if (!cost) return [{ list: 'products', id, set: { lastDelivery: once }, add: { stock: qty } }];
   // Mix the old and new buying price by how much of each is on the shelf.
   const old = item.costPrice ? inStock(item) : 0;
   const costPrice = round(((item.costPrice || 0) * old + cost * qty) / (old + qty));
-  return [{ list: 'products', id, set: { costPrice }, add: { stock: qty } }];
+  return [{ list: 'products', id, set: { costPrice, lastDelivery: once }, add: { stock: qty } }];
 }
 
 // ---- Bills ----------------------------------------------------------------

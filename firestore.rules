@@ -14,10 +14,11 @@ service cloud.firestore {
       match /customers/{id} { allow read, write: if isOwner(); }
       match /suppliers/{id} { allow read, write: if isOwner(); }
 
-      // A saved bill cannot be rewritten. Sending the same bill twice is refused together with
-      // its stock and khata changes, so a sale never counts twice.
+      // A saved bill cannot be rewritten, only marked as paid. When two phones cancel the same bill, the second
+      // one is refused together with its stock and khata changes, so the items go back on the shelf once.
       match /bills/{id} {
-        allow read, delete: if isOwner();
+        allow read: if isOwner();
+        allow delete: if isOwner() && resource != null;
         allow create: if isOwner()
           && request.resource.data.total is number
           && request.resource.data.total >= 0
@@ -26,11 +27,12 @@ service cloud.firestore {
           && request.resource.data.payment in ['Cash', 'UPI', 'Card', 'Khata']
           && request.resource.data.createdAt is string;
         allow update: if isOwner()
-          && request.resource.data.diff(resource.data).affectedKeys() == ['status'].toSet();
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
       }
 
       match /manualEntries/{id} {
-        allow read, delete: if isOwner();
+        allow read: if isOwner();
+        allow delete: if isOwner() && resource != null;
         allow create: if isOwner()
           && request.resource.data.amount is number
           && request.resource.data.amount > 0

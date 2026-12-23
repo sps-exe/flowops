@@ -22,13 +22,17 @@ function ItemForm({ item, onDone }) {
   const { t } = useLanguage();
   const [id] = useState(() => item?.id || newId());
   const [supplierId] = useState(newId);
-  const [form, setForm] = useState({
+  const [first] = useState({
     name: item?.name || '', unit: item?.unit || 'piece', price: String(item?.price ?? ''), stock: String(item ? inStock(item) : ''),
     costPrice: String(item?.costPrice ?? ''), minStock: String(item?.minStock ?? 5), barcode: item?.barcode || '',
     supplier: item?.supplierId || '', supplierName: '', supplierPhone: '',
   });
+  const [form, setForm] = useState(first);
   const bind = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) });
   const units = UNITS.includes(form.unit) ? UNITS : [form.unit, ...UNITS];
+
+  // A new item sends everything, a known item only what was changed here.
+  const edited = (key) => !item || form[key] !== first[key];
 
   const save = async (e) => {
     e.preventDefault();
@@ -36,12 +40,15 @@ function ItemForm({ item, onDone }) {
     const saved = await act((latest) => [
       ...(supplier === 'new' ? saveSupplier(latest, { id: supplierId, name: supplierName, phone: supplierPhone }) : []),
       ...saveItem(latest, {
-        id, unit, name: name.trim(), barcode: barcode.trim(),
-        price: read(form.price, undefined, 'err.price'),
-        stock: read(form.stock || '0', unit, 'err.qty'),
-        costPrice: form.costPrice.trim() ? read(form.costPrice, undefined, 'err.price') || null : null,
-        minStock: read(form.minStock || '0', unit, 'err.qty'),
-        supplierId: supplier === 'new' ? supplierId : supplier,
+        id,
+        ...(edited('name') && { name: name.trim() }),
+        ...(edited('unit') && { unit }),
+        ...(edited('barcode') && { barcode: barcode.trim() }),
+        ...(edited('price') && { price: read(form.price, undefined, 'err.price') }),
+        ...(edited('stock') && { stock: read(form.stock || '0', unit, 'err.qty') }),
+        ...(edited('costPrice') && { costPrice: form.costPrice.trim() ? read(form.costPrice, undefined, 'err.price') || null : null }),
+        ...(edited('minStock') && { minStock: read(form.minStock || '0', unit, 'err.qty') }),
+        ...(edited('supplier') && { supplierId: supplier === 'new' ? supplierId : supplier }),
       }),
     ]);
     if (saved) onDone(name.trim());
@@ -94,6 +101,7 @@ function ItemSheet({ item, onClose }) {
   const { act } = useShop();
   const { t, say } = useLanguage();
   const [view, setView] = useState('add');
+  const [once] = useState(newId);
   const [qty, setQty] = useState('');
   const [cost, setCost] = useState('');
   const unit = t.unit(item.unit);
@@ -101,7 +109,7 @@ function ItemSheet({ item, onClose }) {
   const add = async (e) => {
     e.preventDefault();
     const saved = await act((shop) => addStock(shop, {
-      id: item.id, qty: read(qty, item.unit, 'err.qty'), cost: cost.trim() ? read(cost, undefined, 'err.price') : 0,
+      id: item.id, once, qty: read(qty, item.unit, 'err.qty'), cost: cost.trim() ? read(cost, undefined, 'err.price') : 0,
     }));
     if (!saved) return;
     say(t('stock.added', item));

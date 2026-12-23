@@ -24,8 +24,13 @@ export default function SignIn({ moving, onDone, onClose }) {
   const submit = (e) => {
     e.preventDefault();
     run(async (cloud) => {
-      const { user } = await (isNew ? cloud.signUp : cloud.signIn)(email.trim(), password);
-      if (moving) await cloud.upload(user.uid, moving);
+      const mail = email.trim();
+      const { user } = await (isNew ? cloud.signUp : cloud.signIn)(mail, password).catch((error) => {
+        // The account was made before, but the shop did not get there. Sign in and send it again.
+        if (moving && error.code === 'auth/email-already-in-use') return cloud.signIn(mail, password);
+        throw error;
+      });
+      if (moving) await cloud.moveShop(user.uid, moving);
       onDone();
     });
   };

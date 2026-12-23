@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { sampleShop } from '../data/sampleShop.js';
-import { openLocalShop } from '../services/localShop.js';
+import Problem from '../parts/Problem.jsx';
+import { openLocalShop, openShopInMemory } from '../services/localShop.js';
+import { store } from '../services/store.js';
 import { explain } from '../utils/errors.js';
 import { billTotal, emptyShop, newId, ShopError } from '../utils/shop.js';
 import { round } from '../utils/money.js';
@@ -13,13 +15,13 @@ const emptyDraft = () => ({ id: newId(), lines: [] });
 
 const readDraft = (key) => {
   try {
-    return JSON.parse(localStorage.getItem(key)) || emptyDraft();
+    return JSON.parse(store.get(key)) || emptyDraft();
   } catch {
     return emptyDraft();
   }
 };
 
-const readLanguage = () => localStorage.getItem('flowops_lang') || (navigator.language.startsWith('hi') ? 'hi' : 'en');
+const readLanguage = () => store.get('flowops_lang') || (navigator.language.startsWith('hi') ? 'hi' : 'en');
 
 // Bills older than the last full month are only fetched when somebody looks at them.
 const lastMonth = () => {
@@ -47,7 +49,7 @@ export function LanguageProvider({ children }) {
       t,
       language,
       setLanguage: (next) => {
-        localStorage.setItem('flowops_lang', next);
+        store.set('flowops_lang', next);
         setLanguageState(next);
       },
       // `here` keeps the message on the open sheet, which covers the rest of the page.
@@ -76,11 +78,13 @@ export function ShopProvider({ kind, user, cloud, children, waiting }) {
   const key = user ? user.uid : kind;
   const draftKey = `oneflow_bill_${key}`;
   const [shop, setShop] = useState(null);
+  const [problem, setProblem] = useState(null);
+  const [forgetful, setForgetful] = useState(false);
   const [unsent, setUnsent] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [since, setSince] = useState(lastMonth);
   const [draft, setDraft] = useState(() => readDraft(draftKey));
-  const { sayError } = useLanguage();
+  const { t, sayError } = useLanguage();
   const backend = useRef(null);
   const onError = useRef(sayError);
 
@@ -90,18 +94,24 @@ export function ShopProvider({ kind, user, cloud, children, waiting }) {
     if (user) {
       backend.current = cloud.openCloudShop(user.uid, since, {
         onChange: (next, pending) => { setShop(next); setUnsent(pending); },
-        onError: (error) => onError.current(error),
+        // Before the shop is open there is nothing to show the message on.
+        onError: (error) => { setProblem(error); onError.current(error); },
       });
     } else {
       const first = kind === 'sample' ? sampleShop : emptyShop;
       backend.current = openLocalShop(kind, first, setShop);
-      backend.current.ready.catch((error) => onError.current(error));
+      backend.current.ready.catch((error) => {
+        console.error(error);
+        if (kind !== 'sample') return setProblem(error);
+        backend.current = openShopInMemory(sampleShop, setShop);
+        return setForgetful(true);
+      });
     }
     return () => backend.current.close();
   }, [kind, user, cloud, since]);
 
   useEffect(() => {
-    localStorage.setItem(draftKey, JSON.stringify(draft));
+    store.set(draftKey, JSON.stringify(draft));
   }, [draft, draftKey]);
 
   // Two open tabs share the one open bill. Otherwise both could save different bills under the same id.
@@ -144,7 +154,7 @@ export function ShopProvider({ kind, user, cloud, children, waiting }) {
     lines: old.lines.flatMap((l) => (l.key !== lineKey ? l : qty > 0 ? { ...l, qty, total } : [])),
   }));
 
-  if (!shop) return waiting;
+  if (!shop) return problem ? <Problem error={problem} title="problem.shop" t={t} /> : waiting;
 
   const value = {
     kind, shop, act, user, cloud, since, setSince,
@@ -152,7 +162,7 @@ export function ShopProvider({ kind, user, cloud, children, waiting }) {
     clearDraft: () => setDraft(emptyDraft()),
     draftTotal: billTotal(draft.lines),
     taken: Object.fromEntries(draft.lines.filter((l) => l.id).map((l) => [l.id, l.qty])),
-    status: kind !== 'account' ? 'phone' : !online ? 'offline' : unsent ? 'sending' : 'online',
+    status: forgetful ? 'memory' : kind !== 'account' ? 'phone' : !online ? 'offline' : unsent ? 'sending' : 'online',
   };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

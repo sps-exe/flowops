@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { itemsFromCSV, itemsToCSV, parseCSV, toCSV } from '../src/utils/csvUtils.js';
 import { explain } from '../src/utils/errors.js';
-import { readNumber, rupees } from '../src/utils/money.js';
+import { readNumber, round, rupees, sum } from '../src/utils/money.js';
 import { canPrintSmall, receiptBytes } from '../src/utils/receipt.js';
 import { applySteps, emptyShop, phoneDigits, saveItem, ShopError } from '../src/utils/shop.js';
 import { TEXT, translator } from '../src/utils/text.js';
@@ -27,6 +27,26 @@ test('bringing in a list updates known items and leaves out bad rows', () => {
   assert.deepEqual([saved, skipped], [2, 3]);
   const after = applySteps(shop, steps);
   assert.deepEqual(after.products.map((p) => [p.id === 'a', p.price, p.stock, p.costPrice]), [[true, 50, 4, 40], [false, 30, 0, null]]);
+});
+
+test('Excel damage and wrong files are named', () => {
+  const { steps, saved, barcodes } = itemsFromCSV(shop, 'Name,Unit,Price,Barcode\n"=2+5, ""best""",KG,45.5,8.90123E+12\nOil,Ltr,99,\n');
+  const after = applySteps(shop, steps);
+  assert.deepEqual([saved, barcodes], [2, 1]);
+  assert.deepEqual(after.products.map((p) => [p.unit, p.barcode]), [['kg', '0012'], ['litre', '']]);
+  assert.throws(() => itemsFromCSV(shop, 'Name;Selling price\nA;4'), { message: 'err.columns' });
+  assert.equal(itemsFromCSV(shop, `Name,Price\n${'x'.repeat(400)},4`).skipped, 1);
+});
+
+test('money rounds the same way everywhere', () => {
+  for (let p = 1; p <= 30000; p += 7) {
+    for (const qty of [0.05, 0.1, 0.125, 0.25, 0.75, 1.5]) {
+      const exact = Math.floor((p * qty * 1000 + 500) / 1000) / 100;
+      assert.equal(round((p / 100) * qty), exact);
+      assert.equal(sum([(p / 100) * qty]), exact);
+      assert.equal(sum([-(p / 100) * qty]), 0 - exact);
+    }
+  }
 });
 
 test('quotes, commas and line breaks inside a cell', () => {

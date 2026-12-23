@@ -7,10 +7,11 @@ import SignIn from '../parts/SignIn.jsx';
 import { sampleShop } from '../data/sampleShop.js';
 import { hasAccounts } from '../services/config.js';
 import { deleteLocalShop, replaceLocalShop } from '../services/localShop.js';
+import { store } from '../services/store.js';
 import { useLanguage, useShop } from '../store/AppContext.jsx';
 import { download, itemsFromCSV, itemsToCSV } from '../utils/csvUtils.js';
 import { dayKey } from '../utils/dates.js';
-import { LISTS, readShop, saveBusiness, ShopError } from '../utils/shop.js';
+import { isShop, readShop, saveBusiness, ShopError } from '../utils/shop.js';
 
 const DETAILS = [['name', 60], ['location', 60], ['phone', 20], ['gst', 15]];
 const LABELS = { name: 'set.name', location: 'set.place', phone: 'set.phone', gst: 'set.gst' };
@@ -46,7 +47,7 @@ export default function SettingsScreen({ onLock, onClose }) {
   const readCopy = (source) => {
     try {
       const file = JSON.parse(source);
-      if (file.app !== 'OneFlow' || !LISTS.every((list) => Array.isArray(file.shop?.[list]))) throw new Error();
+      if (file.app !== 'OneFlow' || !isShop(file.shop)) throw new Error();
       setCopy(readShop(file.shop));
     } catch {
       sayError(new ShopError('err.file'));
@@ -56,7 +57,7 @@ export default function SettingsScreen({ onLock, onClose }) {
   const replace = async (next, message) => {
     try {
       await (next ? replaceLocalShop(kind, next) : deleteLocalShop(kind));
-      localStorage.removeItem(`oneflow_bill_${kind}`);
+      store.remove(`oneflow_bill_${kind}`);
       say(t(message));
       setTimeout(() => window.location.reload(), 700);
     } catch (error) {
@@ -71,14 +72,40 @@ export default function SettingsScreen({ onLock, onClose }) {
       Object.assign(result, counts);
       return steps;
     });
-    if (saved) say(t('set.itemsDone', result));
+    if (saved) say([t('set.itemsDone', result), result.barcodes && t('set.barcodes', { n: result.barcodes })].filter(Boolean).join(' '));
   };
+
+  const saveCopy = (content, name = 'oneflow') => download(`${name}-${dayKey()}.json`, JSON.stringify({ app: 'OneFlow', shop: content }), 'application/json');
+  const backup = async () => {
+    try {
+      saveCopy(user ? { ...shop, ...await cloud.readWholeShop(user.uid) } : shop);
+    } catch (error) {
+      sayError(error);
+    }
+  };
+
+  // The first version kept its own copy here. Parts of it may never have gone online.
+  const oldRecords = user && store.get(`flowops_state_${user.uid}`);
+  const saveOldRecords = () => {
+    try {
+      const old = JSON.parse(oldRecords);
+      saveCopy(readShop({ ...old, bills: old.recentBills }), 'oneflow-old-version');
+    } catch (error) {
+      sayError(error);
+    }
+  };
+  const oldButton = oldRecords && (
+    <div className="grid gap-3 mb-4">
+      <p>{t('set.old')}</p>
+      <button type="button" className="button button-quiet" onClick={saveOldRecords}>{t('set.oldSave')}</button>
+    </div>
+  );
 
   const signOut = async () => {
     setOpen(null);
     try {
       await cloud.leave(user.uid);
-      localStorage.removeItem(`oneflow_bill_${user.uid}`);
+      store.remove(`oneflow_bill_${user.uid}`);
       onClose();
       window.location.reload();
     } catch (error) {
@@ -110,6 +137,7 @@ export default function SettingsScreen({ onLock, onClose }) {
           <section className="sheet-paper">
             <h2>{t('set.account')}</h2>
             <p>{user.email}</p>
+            {oldButton}
             <button type="button" className="button button-quiet" onClick={() => (status === 'online' ? setOpen('out') : say(t('set.signOutWait')))}>{t('set.signOut')}</button>
           </section>
         )}
@@ -131,7 +159,7 @@ export default function SettingsScreen({ onLock, onClose }) {
         <section className="sheet-paper">
           <h2>{t('set.copy')}</h2>
           <p>{t('set.copyNote')}</p>
-          <button type="button" className="button button-quiet" onClick={() => download(`oneflow-${dayKey()}.json`, JSON.stringify({ app: 'OneFlow', shop }), 'application/json')}>{t('set.backup')}</button>
+          <button type="button" className="button button-quiet" onClick={backup}>{t('set.backup')}</button>
           {kind !== 'account' && <FileButton label={t('set.restore')} accept=".json,application/json" onText={readCopy} />}
         </section>
         <section className="sheet-paper">
@@ -148,8 +176,8 @@ export default function SettingsScreen({ onLock, onClose }) {
           onYes={() => { setCopy(null); replace(copy, 'set.restored'); }} onClose={() => setCopy(null)}
         />
       )}
-      {open === 'out' && <Ask question={t('set.signOutAsk')} onYes={signOut} onClose={() => setOpen(null)} />}
-      {open === 'account' && <SignIn moving={shop} onClose={() => setOpen(null)} onDone={async () => { await deleteLocalShop('phone'); localStorage.setItem('oneflow_open', 'account'); window.location.reload(); }} />}
+      {open === 'out' && <Ask question={t('set.signOutAsk')} onYes={signOut} onClose={() => setOpen(null)}>{oldButton}</Ask>}
+      {open === 'account' && <SignIn moving={shop} onClose={() => setOpen(null)} onDone={async () => { await deleteLocalShop('phone'); store.set('oneflow_open', 'account'); window.location.reload(); }} />}
     </div>
   );
 }

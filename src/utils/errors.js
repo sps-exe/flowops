@@ -7,6 +7,7 @@ const KNOWN = {
   InvalidStateError: 'err.blocked',
   UnknownError: 'err.blocked',
   'permission-denied': 'err.denied',
+  unavailable: 'err.internet',
   'resource-exhausted': 'err.quota',
   'auth/invalid-credential': 'err.login',
   'auth/wrong-password': 'err.login',

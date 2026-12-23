@@ -39,15 +39,26 @@ test('only the owner can read or change a shop', async () => {
   }
 });
 
-test('two phones add up, and the same sale sent twice counts once', async () => {
+const cancel = (db, id) => {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'stores/asha/bills', id));
+  batch.set(doc(db, 'stores/asha/products/sugar'), { stock: increment(2) }, { merge: true });
+  return batch.commit();
+};
+
+test('two phones add up, and a bill cancelled on both comes back once', async () => {
   await Promise.all([sell(phoneA, 'b1'), sell(phoneB, 'b2')]);
-  await refused(sell(phoneB, 'b1'));
-  assert.equal((await getDoc(doc(phoneA, 'stores/asha/products/sugar'))).data().stock, 6);
+  const stock = async () => (await getDoc(doc(phoneA, 'stores/asha/products/sugar'))).data().stock;
+  assert.equal(await stock(), 6);
+  await cancel(phoneA, 'b2');
+  await refused(cancel(phoneB, 'b2'));
+  assert.equal(await stock(), 8);
 });
 
 test('a saved bill only changes from waiting to done', async () => {
   const ref = doc(phoneA, 'stores/asha/bills/b1');
   await updateDoc(ref, { status: 'done' });
+  await updateDoc(doc(phoneB, 'stores/asha/bills/b1'), { status: 'done' });
   await refused(updateDoc(ref, { total: 1 }));
   await refused(setDoc(doc(phoneA, 'stores/asha/bills/bad'), { ...bill, items: [] }));
   await refused(setDoc(doc(phoneA, 'stores/asha/manualEntries/bad'), { amount: -5, createdAt: bill.createdAt }));

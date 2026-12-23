@@ -4,10 +4,11 @@ import {
 } from 'firebase/auth';
 import {
   arrayRemove, arrayUnion, clearIndexedDbPersistence, collection, doc, increment, initializeFirestore, onSnapshot, orderBy,
-  persistentLocalCache, persistentMultipleTabManager, query, terminate, waitForPendingWrites, where, writeBatch,
+  persistentLocalCache, getDocsFromServer, persistentMultipleTabManager, query, terminate, where, writeBatch,
 } from 'firebase/firestore';
-import { applySteps, emptyShop, everythingAsSteps, LISTS, readBusiness, readList } from '../utils/shop.js';
+import { applySteps, emptyShop, everythingAsSteps, LISTS, readBusiness, readList, ShopError } from '../utils/shop.js';
 import { firebaseConfig } from './config.js';
+import { store } from './store.js';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -23,12 +24,10 @@ export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 // Leaves nothing of this shop behind for the next person who uses the phone.
 export async function leave(uid) {
   await signOut(auth);
-  localStorage.removeItem(`flowops_state_${uid}`);
+  store.remove(`flowops_state_${uid}`);
   await terminate(db);
   await clearIndexedDbPersistence(db).catch(() => {});
 }
-
-export const allSaved = () => waitForPendingWrites(db);
 
 const BATCH = 400;
 
@@ -60,7 +59,21 @@ export function write(uid, steps) {
   return Promise.all(saves);
 }
 
-export const upload = (uid, shop) => write(uid, everythingAsSteps(shop));
+// Everything online, however old. Screens only keep the last two months.
+export async function readWholeShop(uid) {
+  const lists = await Promise.all(LISTS.map((list) => getDocsFromServer(collection(db, 'stores', uid, list))));
+  return Object.fromEntries(LISTS.map((list, i) => [list, readList(list, lists[i].docs.map((d) => ({ ...d.data(), id: d.id })))]));
+}
+
+// Fills a new account. Trying again after a refusal is safe, but another shop's account is left alone.
+export async function moveShop(uid, shop) {
+  const online = await readWholeShop(uid);
+  const stranger = LISTS.some((list) => online[list].some((x) => !shop[list].some((y) => y.id === x.id)));
+  if (stranger) throw new ShopError('err.otherShop');
+  let timer;
+  const tooLong = new Promise((_, reject) => { timer = setTimeout(() => reject(new ShopError('err.internet')), 60000); });
+  await Promise.race([write(uid, everythingAsSteps(shop)), tooLong]).finally(() => clearTimeout(timer));
+}
 
 export function openCloudShop(uid, since, { onChange, onError }) {
   let shop = emptyShop();

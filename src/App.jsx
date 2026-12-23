@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Settings } from 'lucide-react';
 import Field from './parts/Field.jsx';
 import Front from './parts/Front.jsx';
+import { Guard } from './parts/Problem.jsx';
 import Lock from './parts/Lock.jsx';
 import Sheet from './parts/Sheet.jsx';
 import SignIn from './parts/SignIn.jsx';
@@ -12,6 +13,7 @@ import SettingsScreen from './screens/SettingsScreen.jsx';
 import StockScreen from './screens/StockScreen.jsx';
 import TotalsScreen from './screens/TotalsScreen.jsx';
 import { LanguageProvider, ShopProvider, useLanguage, useShop } from './store/AppContext.jsx';
+import { store } from './services/store.js';
 import { saveBusiness } from './utils/shop.js';
 
 const OPEN_KEY = 'oneflow_open';
@@ -42,14 +44,14 @@ function Shop({ lockKey, onClose }) {
   const { shop, act, kind, status, user } = useShop();
   const { t } = useLanguage();
   const [hash, id] = useHash();
-  const [pin, setPin] = useState(() => localStorage.getItem(lockKey));
+  const [pin, setPin] = useState(() => store.get(lockKey));
   const screen = TABS[hash] || hash === 'settings' ? hash : 'sell';
 
   useEffect(() => { window.scrollTo(0, 0); }, [screen, id]);
 
   const lock = (next) => {
-    if (next) localStorage.setItem(lockKey, next);
-    else localStorage.removeItem(lockKey);
+    if (next) store.set(lockKey, next);
+    else store.remove(lockKey);
     setPin(next);
   };
 
@@ -58,7 +60,7 @@ function Shop({ lockKey, onClose }) {
       <header className="sign">
         <div className="sign-board">
           <h1 className="sign-name">{shop.business.name || 'OneFlow'}</h1>
-          <p className="sign-status">{t(kind === 'sample' ? 'sample.note' : `status.${status}`)}</p>
+          <p className="sign-status">{t(kind === 'sample' && status !== 'memory' ? 'sample.note' : `status.${status}`)}</p>
           <a className="sign-settings" href="#settings" aria-label={t('nav.settings')} aria-current={screen === 'settings' ? 'page' : undefined}><Settings /></a>
         </div>
       </header>
@@ -69,7 +71,7 @@ function Shop({ lockKey, onClose }) {
           </a>
         ))}
       </nav>
-      <main className="main" key={screen}>
+      <main className="main" key={screen} tabIndex={-1}>
         {screen === 'sell' && <SellScreen />}
         {screen === 'khata' && <KhataScreen id={id} />}
         {screen === 'stock' && <StockScreen id={id} />}
@@ -92,11 +94,12 @@ function UpdateNote() {
   useEffect(() => {
     if (!import.meta.env.PROD || !navigator.serviceWorker) return undefined;
     let registration;
-    const look = () => { if (registration?.waiting && navigator.serviceWorker.controller) setWorker(registration.waiting); };
+    const look = () => setWorker(navigator.serviceWorker.controller ? registration.waiting : null);
     navigator.serviceWorker.register('/sw.js').then((r) => {
       registration = r;
       look();
       r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', look));
+      r.waiting?.addEventListener('statechange', look);
     }).catch((error) => console.warn('Offline use is not available:', error));
     const check = () => { if (document.visibilityState === 'visible') registration?.update().catch(() => {}); };
     document.addEventListener('visibilitychange', check);
@@ -113,19 +116,19 @@ function UpdateNote() {
 
 function Street() {
   const { sayError } = useLanguage();
-  const [kind, setKind] = useState(() => localStorage.getItem(OPEN_KEY));
+  const [kind, setKind] = useState(() => store.get(OPEN_KEY));
   const [rolling, setRolling] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [account, setAccount] = useState(null);
 
   const open = (next) => {
-    localStorage.setItem(OPEN_KEY, next);
+    store.set(OPEN_KEY, next);
     window.location.hash = 'sell';
     setKind(next);
     setRolling(true);
   };
   const close = () => {
-    localStorage.removeItem(OPEN_KEY);
+    store.remove(OPEN_KEY);
     window.location.hash = '';
     setKind(null);
     setAccount(null);
@@ -162,5 +165,5 @@ function Street() {
 }
 
 export default function App() {
-  return <LanguageProvider><Street /></LanguageProvider>;
+  return <Guard><LanguageProvider><Street /></LanguageProvider></Guard>;
 }

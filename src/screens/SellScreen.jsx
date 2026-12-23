@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import Shelf from '../parts/Shelf.jsx';
 import Sheet from '../parts/Sheet.jsx';
@@ -103,10 +103,16 @@ export default function SellScreen() {
   const byLine = (line) => shop.products.find((p) => p.id === line.id);
   const changeAmount = (line) => setOpen({ kind: 'loose', item: byLine(line) || line, line });
 
+  const confirming = useRef(false);
   const confirmMore = async () => {
-    const { item, qty, total, short } = open;
-    if (!await act((latest) => addStock(latest, { id: item.id, qty: short }))) return;
-    putLine({ id: item.id, name: item.name, unit: item.unit, price: item.price, qty, total });
+    if (confirming.current) return;
+    confirming.current = true;
+    const { item, line, newQty, qty, total, short } = open;
+    const counted = await act((latest) => addStock(latest, { id: item.id, qty: short }));
+    confirming.current = false;
+    if (!counted) return;
+    if (line) setQty(line.key, newQty, total);
+    else putLine({ id: item.id, name: item.name, unit: item.unit, price: item.price, qty, total });
     setSearch('');
     setOpen(null);
   };
@@ -168,7 +174,7 @@ export default function SellScreen() {
           onClose={() => setOpen(null)}
           onAdd={(qty, total) => {
             if (!open.line) put(open.item, qty, total);
-            else if (qty > inStock(open.item)) setOpen({ kind: 'more', item: open.item, qty: round(qty - open.line.qty, 3), short: round(qty - open.item.stock, 3) });
+            else if (qty > inStock(open.item)) setOpen({ kind: 'more', item: open.item, line: open.line, newQty: qty, total, short: round(qty - open.item.stock, 3) });
             else { setQty(open.line.key, qty, total); setOpen(null); }
           }}
         />

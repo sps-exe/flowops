@@ -35,6 +35,19 @@ async function change(key, update) {
 export const deleteLocalShop = (key) => change(key, () => undefined);
 export const replaceLocalShop = (key, shop) => change(key, () => shop);
 
+// Without storage the sample shop can still be tried. It then lives only as long as the page.
+export function openShopInMemory(firstShop, onChange) {
+  let shop = firstShop();
+  onChange(shop);
+  return {
+    async run(makeSteps) {
+      shop = applySteps(shop, makeSteps(shop));
+      onChange(shop);
+    },
+    close: () => {},
+  };
+}
+
 export function openLocalShop(key, firstShop, onChange) {
   const channel = new BroadcastChannel(`oneflow-${key}`);
   const load = async () => onChange(readShop(await change(key, (saved) => saved ?? firstShop())));

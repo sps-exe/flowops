@@ -1,7 +1,11 @@
 // Amounts are kept in rupees and added up in whole paise, so 0.1 + 0.2 never drifts.
-export const paise = (rupees) => Math.round((Number(rupees) || 0) * 100);
+// 12 digits hide tails such as 1.0049999999999999, and a minus amount rounds like the same plus amount.
+export const round = (value, places = 2) => {
+  const n = Number((Number(value) || 0).toPrecision(12));
+  return (Math.sign(n) * Number(`${Math.round(`${Math.abs(n)}e${places}`)}e-${places}`)) || 0;
+};
+export const paise = (rupees) => Math.round(round(rupees) * 100);
 export const sum = (amounts) => amounts.reduce((total, a) => total + paise(a), 0) / 100;
-export const round = (value, places = 2) => Number(`${Math.round(`${Number(value) || 0}e${places}`)}e-${places}`) || 0;
 
 export const rupees = (amount) => {
   const value = paise(amount) / 100;

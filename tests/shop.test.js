@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { sampleShop } from '../src/data/sampleShop.js';
 import { periodOf } from '../src/utils/dates.js';
 import {
-  addEntry, addStock, applySteps, cancelBill, emptyShop, everythingAsSteps, inStock, readShop, removeEntry, report,
+  addEntry, addStock, applySteps, cancelBill, emptyShop, everythingAsSteps, inStock, isShop, readShop, removeEntry, report,
   saveCustomer, saveItem, sell, takePayment, upiArrived,
 } from '../src/utils/shop.js';
 
@@ -102,6 +102,34 @@ test('new stock mixes the buying price by quantity', () => {
   const after = run(shop, (s) => addStock(s, { id: 'sugar', qty: 10, cost: 50 }));
   assert.equal(item(after, 'sugar').costPrice, 45);
   assert.equal(item(after, 'sugar').stock, 20);
+});
+
+test('the same delivery sent twice is added once', () => {
+  const came = (s) => addStock(s, { id: 'sugar', qty: 10, once: 'd1' });
+  assert.equal(item(run(shop, came, came), 'sugar').stock, 20);
+  assert.equal(item(run(shop, came, (s) => addStock(s, { id: 'sugar', qty: 1, once: 'd2' })), 'sugar').stock, 21);
+});
+
+test('changing a price does not undo a sale made meanwhile', () => {
+  const steps = saveItem(shop, { id: 'sugar', price: 50 });
+  assert.deepEqual(steps, [{ list: 'products', id: 'sugar', set: { price: 50 } }]);
+  const after = applySteps(run(shop, sale('b1', 4)), steps);
+  assert.equal(item(after, 'sugar').stock, 6);
+  assert.equal(item(run(after, (s) => saveItem(s, { id: 'sugar', stock: 9 })), 'sugar').stock, 9);
+});
+
+test('a damaged copy is refused', () => {
+  const good = run(shop, sale('b1', 1, 'Khata'), sale('b2', 1));
+  assert.ok(isShop(good));
+  assert.ok(isShop(sampleShop()));
+  assert.ok(isShop(JSON.parse(JSON.stringify(good))));
+  const broken = {
+    nothing: null, 'no business': { ...good, business: null }, 'no list': { ...good, bills: undefined }, 'empty record': { ...good, products: [null] },
+    'price is text': { ...good, products: [{ ...sugar, price: 'x' }] }, 'lines are text': { ...good, bills: [{ ...good.bills[0], items: 'abc' }] },
+    'no date': { ...good, bills: [{ ...good.bills[0], createdAt: 'soon' }] }, 'same id twice': { ...good, products: [sugar, sugar] },
+    'khata is not a list': { ...good, customers: [{ ...good.customers[0], transactions: {} }] },
+  };
+  for (const [what, copy] of Object.entries(broken)) assert.equal(isShop(copy), false, what);
 });
 
 test('profit counts only sales with a known buying price', () => {

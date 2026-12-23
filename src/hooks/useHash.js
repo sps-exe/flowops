@@ -9,5 +9,10 @@ const listen = (change) => {
 export default function useHash() {
   const hash = useSyncExternalStore(listen, () => window.location.hash);
   const [screen = '', id = ''] = hash.slice(1).split('/');
-  return [screen, decodeURIComponent(id)];
+  try {
+    return [screen, decodeURIComponent(id)];
+  } catch {
+    // Someone typed a broken address.
+    return [screen, ''];
+  }
 }
