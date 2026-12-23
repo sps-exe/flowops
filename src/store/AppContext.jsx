@@ -104,6 +104,13 @@ export function ShopProvider({ kind, user, cloud, children, waiting }) {
     localStorage.setItem(draftKey, JSON.stringify(draft));
   }, [draft, draftKey]);
 
+  // Two open tabs share the one open bill. Otherwise both could save different bills under the same id.
+  useEffect(() => {
+    const update = (e) => { if (e.key === draftKey) setDraft(readDraft(draftKey)); };
+    window.addEventListener('storage', update);
+    return () => window.removeEventListener('storage', update);
+  }, [draftKey]);
+
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
     window.addEventListener('online', update);
