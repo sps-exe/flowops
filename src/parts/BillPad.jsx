@@ -116,7 +116,7 @@ const DONE = { Cash: 'bill.takeCash', UPI: 'bill.checkUpi', Card: 'bill.card', K
 
 // A saved bill, right after the sale or opened later from the totals.
 export function SavedBill({ id, onClose, fresh }) {
-  const { shop, act } = useShop();
+  const { shop, act, kind } = useShop();
   const { t, language, say, sayError } = useLanguage();
   const [asking, setAsking] = useState(false);
   const printer = useBluetoothPrinter();
@@ -176,6 +176,7 @@ export function SavedBill({ id, onClose, fresh }) {
       </div>
       <div className="grid gap-3 mt-4">
         {fresh && <button type="button" className="button" autoFocus onClick={onClose}>{t('bill.next')}</button>}
+        {fresh && kind === 'sample' && <a className="text-button text-link" href={`#how/${id}`}>{t('how.seeSale')}</a>}
         <div className="grid grid-cols-2 gap-3">
           <button type="button" className="button button-quiet" onClick={send}><MessageCircle />{t('bill.send')}</button>
           <button type="button" className="button button-quiet" onClick={() => window.print()}><Printer />{t('bill.print')}</button>

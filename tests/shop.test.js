@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sampleShop } from '../src/data/sampleShop.js';
 import { periodOf } from '../src/utils/dates.js';
+import { replay, sellOnPhone, setInternet, twoPhones } from '../src/utils/story.js';
 import {
   addEntry, addStock, applySteps, cancelBill, emptyShop, everythingAsSteps, inStock, isShop, readShop, removeEntry, report,
   saveCustomer, saveItem, sell, takePayment, upiArrived,
@@ -130,6 +131,24 @@ test('a damaged copy is refused', () => {
     'khata is not a list': { ...good, customers: [{ ...good.customers[0], transactions: {} }] },
   };
   for (const [what, copy] of Object.entries(broken)) assert.equal(isShop(copy), false, what);
+});
+
+test('the page that explains a sale uses the real one', () => {
+  const after = run(shop, sale('b1', 2, 'Khata'));
+  const told = replay(after, 'b1');
+  assert.equal(item(told.before, 'sugar').stock, 10);
+  assert.deepEqual(told.after, after);
+  assert.equal(replay(after, 'gone'), null);
+});
+
+test('the two phones on the page add up, and the old way does not', () => {
+  let state = setInternet(twoPhones(shop), false, 'Sugar');
+  for (const phone of [0, 1, 1]) state = sellOnPhone(state, phone, 'Sugar');
+  assert.equal(item(state.online, 'sugar').stock, 10);
+  assert.deepEqual(state.phones.map((p) => p.waiting.length), [1, 2]);
+  state = setInternet(state, true, 'Sugar');
+  assert.equal(item(state.online, 'sugar').stock, 7);
+  assert.equal(state.naive, 8);
 });
 
 test('profit counts only sales with a known buying price', () => {

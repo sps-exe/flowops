@@ -17,7 +17,7 @@ export function LanguagePicker() {
 }
 
 // The closed shop. Opening one rolls the shutter up and shows the real shop behind it.
-export default function Front({ rolling, busy, onSample, onOwn, onSignIn, onGone }) {
+export default function Front({ rolling, busy, onSample, onHow, onOwn, onSignIn, onGone }) {
   const { t } = useLanguage();
   const [items] = useState(() => sampleShop().products);
   return (
@@ -37,6 +37,7 @@ export default function Front({ rolling, busy, onSample, onOwn, onSignIn, onGone
               <button type="button" className="button button-big" onClick={onSample}>{t('front.sample')}</button>
               <p className="shutter-note">{t('front.sampleNote')}</p>
               <div className="shutter-more">
+                <button type="button" className="button button-quiet" onClick={onHow}>{t('how.link')}</button>
                 <button type="button" className="button button-quiet" onClick={onOwn}>{t('front.own')}</button>
                 {hasAccounts && <button type="button" className="button button-quiet" onClick={onSignIn}>{t('front.signIn')}</button>}
               </div>

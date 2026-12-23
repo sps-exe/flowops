@@ -153,6 +153,7 @@ export default function SettingsScreen({ onLock, onClose }) {
             <button type="button" className="button button-quiet" onClick={onClose}>{t('set.close')}</button>
           </section>
         )}
+        <a className="text-button text-link" href="#how">{t('how.link')}</a>
       </div>
 
       <div className="grid gap-5 content-start">

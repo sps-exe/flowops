@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
-    "test:rules": "npx firebase-tools@14 emulators:exec --only firestore --project demo-oneflow \"node --test tests/rules/*.test.js\""
+    "test:rules": "npx firebase-tools@14 emulators:exec --only firestore --project demo-oneflow \"node --test tests/rules/*.test.js\"",
+    "test:browser": "node --test tests/browser/app.test.js"
   },
   "dependencies": {
     "@fontsource/hind": "^5.3.1",
@@ -28,6 +29,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.5.10",
     "tailwindcss": "^3.4.19",
     "vite": "^8.0.4"

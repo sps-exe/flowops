@@ -7,6 +7,7 @@ import Lock from './parts/Lock.jsx';
 import Sheet from './parts/Sheet.jsx';
 import SignIn from './parts/SignIn.jsx';
 import useHash from './hooks/useHash.js';
+import HowScreen from './screens/HowScreen.jsx';
 import KhataScreen from './screens/KhataScreen.jsx';
 import SellScreen from './screens/SellScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
@@ -45,7 +46,7 @@ function Shop({ lockKey, onClose }) {
   const { t } = useLanguage();
   const [hash, id] = useHash();
   const [pin, setPin] = useState(() => store.get(lockKey));
-  const screen = TABS[hash] || hash === 'settings' ? hash : 'sell';
+  const screen = TABS[hash] || ['settings', 'how'].includes(hash) ? hash : 'sell';
 
   useEffect(() => { window.scrollTo(0, 0); }, [screen, id]);
 
@@ -61,6 +62,7 @@ function Shop({ lockKey, onClose }) {
         <div className="sign-board">
           <h1 className="sign-name">{shop.business.name || 'OneFlow'}</h1>
           <p className="sign-status">{t(kind === 'sample' && status !== 'memory' ? 'sample.note' : `status.${status}`)}</p>
+          {kind === 'sample' && <a className="sign-how" href="#how" aria-current={screen === 'how' ? 'page' : undefined}>{t('how.link')}</a>}
           <a className="sign-settings" href="#settings" aria-label={t('nav.settings')} aria-current={screen === 'settings' ? 'page' : undefined}><Settings /></a>
         </div>
       </header>
@@ -75,6 +77,7 @@ function Shop({ lockKey, onClose }) {
         {screen === 'sell' && <SellScreen />}
         {screen === 'khata' && <KhataScreen id={id} />}
         {screen === 'stock' && <StockScreen id={id} />}
+        {screen === 'how' && <HowScreen id={id} />}
         {pin && (screen === 'totals' || screen === 'settings') ? <Lock pin={pin} onChange={lock} /> : (
           <>
             {screen === 'totals' && <TotalsScreen />}
@@ -121,9 +124,9 @@ function Street() {
   const [signingIn, setSigningIn] = useState(false);
   const [account, setAccount] = useState(null);
 
-  const open = (next) => {
+  const open = (next, page = 'sell') => {
     store.set(OPEN_KEY, next);
-    window.location.hash = 'sell';
+    window.location.hash = page;
     setKind(next);
     setRolling(true);
   };
@@ -156,7 +159,7 @@ function Street() {
       )}
       {kind === 'account' && !account && closed}
       {(!kind || rolling) && (
-        <Front rolling={rolling} onSample={() => open('sample')} onOwn={() => { navigator.storage?.persist?.(); open('phone'); }} onSignIn={() => setSigningIn(true)} onGone={() => setRolling(false)} />
+        <Front rolling={rolling} onSample={() => open('sample')} onHow={() => open('sample', 'how')} onOwn={() => { navigator.storage?.persist?.(); open('phone'); }} onSignIn={() => setSigningIn(true)} onGone={() => setRolling(false)} />
       )}
       {signingIn && <SignIn onClose={() => setSigningIn(false)} onDone={() => { setSigningIn(false); open('account'); }} />}
       <UpdateNote />
