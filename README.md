@@ -4,6 +4,8 @@ A phone app for small Indian shops. It makes bills, shows what is running out, a
 
 **Try it: https://flowops-pi.vercel.app** (press **Open the sample shop**, no account needed)
 
+The **How it works** page there lets you follow one sale, cut the internet between two phones, and repeat the mistakes of the first version.
+
 ![A shelf of jars that show how much stock is left, next to a bill for four items](docs/app.webp)
 
 *The sample shop. Its name, items and numbers are made up.*
@@ -32,13 +34,14 @@ A shop can be kept in three ways, and all of them run the same code:
 | My own shop | This browser (IndexedDB), with a file you can save and open on another phone |
 | Shop with an account | Firebase, with a copy on each phone for working offline |
 
-Every action becomes a short list of changes such as "2 less sugar" or "₹90 more for Ramesh", never "sugar is now 8". When two phones were offline and connect again, their changes add up instead of overwriting each other. Each bill has its own id, so tapping twice or sending it twice still counts once.
+Every action becomes a short list of changes such as "2 less sugar" or "₹90 more for Ramesh", never "sugar is now 8". Correcting a count by hand is also sent as a difference. When two phones were offline and connect again, their sales, payments and deliveries add up instead of overwriting each other. Each bill has its own id, so tapping twice still counts once.
 
-A service worker saves all files of one version together, so the app opens without internet. A new version waits until you press **Update now**, which keeps old and new files from mixing.
+A service worker saves all files of one version together, so the app opens without internet. A new version waits until you press **Update now** or close the app, which keeps old and new files from mixing.
 
 | Path | Purpose |
 | --- | --- |
 | `src/utils/shop.js` | The rules for bills, stock, khata and totals |
+| `src/utils/story.js` | Runs those same rules on a copy for the How it works page |
 | `src/services/` | Saving in the browser or in Firebase |
 | `src/screens/`, `src/parts/` | The pages and the drawn shelf, bill and book |
 | `src/utils/text.js` | Every line of text in three languages |
@@ -78,10 +81,15 @@ On a host such as Vercel, add the same variables to the project settings and add
 ```bash
 npm run lint
 npm test
+npm run build && npm run test:browser
 npm run test:rules
 ```
 
-`npm test` covers money, stock, khata, two offline phones, dates, CSV files and texts. `npm run test:rules` checks the database rules in the Firestore emulator and needs Java 21. All of them run on every pull request.
+`npm test` covers money, stock, khata, two offline phones, dates, CSV files and texts. `npm run test:browser` uses Chrome for a sale, working without internet, an update from the first version and a browser without storage. `npm run test:rules` checks the database rules in the Firestore emulator and needs Java 21. All of them run on every pull request.
+
+## Who made it
+
+Designed and built by [Shaurya Pratap Singh](https://github.com/sps-exe). It started as a group project for the Principles of Design course.
 
 ## Limits
 

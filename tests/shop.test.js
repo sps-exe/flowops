@@ -73,6 +73,10 @@ test('cancelling a bill puts everything back', () => {
   assert.equal(item(after, 'sugar').stock, 10);
   assert.equal(ram(after).due, 0);
   assert.deepEqual(ram(after).transactions, []);
+  for (const payment of ['Cash', 'UPI', 'Card']) {
+    const back = run(shop, sale('b1', 4, payment), (s) => cancelBill(s, 'b1'));
+    assert.deepEqual([item(back, 'sugar').stock, back.bills.length], [10, 0], payment);
+  }
 });
 
 test('two phones without internet add up when they meet again', () => {
@@ -139,6 +143,7 @@ test('the page that explains a sale uses the real one', () => {
   assert.equal(item(told.before, 'sugar').stock, 10);
   assert.deepEqual(told.after, after);
   assert.equal(replay(after, 'gone'), null);
+  assert.ok(replay(run(shop, sale('b2', 1)), 'b2'));
 });
 
 test('the two phones on the page add up, and the old way does not', () => {

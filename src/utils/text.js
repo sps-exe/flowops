@@ -321,7 +321,7 @@ export const TEXT = {
   'problem.back': ['Go back to the first page', 'पहले पन्ने पर जाएँ', 'Pehle page par jao'],
   'err.full': ['This phone has no space left, so the change was not saved. Free some space and try again.', 'फ़ोन में जगह नहीं बची, इसलिए सेव नहीं हुआ। जगह बनाकर फिर कोशिश करें।', 'Phone mein jagah nahi bachi, isliye save nahi hua. Jagah banakar phir koshish karo.'],
   'err.blocked': ['This browser does not let OneFlow save anything. A private window can cause this.', 'यह ब्राउज़र OneFlow को सेव नहीं करने दे रहा। प्राइवेट विंडो में ऐसा हो सकता है।', 'Yeh browser OneFlow ko save nahi karne de raha. Private window mein aisa ho sakta hai.'],
-  'err.denied': ['The online copy refused this change. Its safety rules do not allow it.', 'ऑनलाइन कॉपी ने यह बदलाव नहीं लिया। उसके सुरक्षा नियम इसकी इजाज़त नहीं देते।', 'Online copy ne yeh badlaav nahi liya. Uske suraksha niyam iski ijazat nahi dete.'],
+  'err.denied': ['The online copy refused this. The safety rules of its database do not allow it.', 'ऑनलाइन कॉपी ने मना किया। उसके डेटाबेस के सुरक्षा नियम इसकी इजाज़त नहीं देते।', 'Online copy ne mana kiya. Uske database ke suraksha niyam iski ijazat nahi dete.'],
   'err.quota': ['The free online limit for today is used up. New changes stay on this phone until tomorrow.', 'आज की मुफ़्त ऑनलाइन सीमा पूरी हो गई। नए बदलाव कल तक इसी फ़ोन में रहेंगे।', 'Aaj ki free online limit poori ho gayi. Naye badlaav kal tak isi phone mein rahenge.'],
   'err.login': ['The email or password is not right', 'ईमेल या पासवर्ड सही नहीं है', 'Email ya password sahi nahi hai'],
   'err.email': ['Write a full email, like name@example.com', 'पूरा ईमेल लिखें, जैसे name@example.com', 'Poora email likho, jaise name@example.com'],

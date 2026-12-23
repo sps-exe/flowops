@@ -205,7 +205,7 @@ export function sell(shop, { id, lines, payment, customerId, at }) {
 export function cancelBill(shop, id) {
   const bill = shop.bills.find((b) => b.id === id);
   if (!bill) return [];
-  const customer = bill.payment === 'Khata' && shop.customers.find((c) => c.id === bill.customerId);
+  const customer = bill.payment === 'Khata' ? shop.customers.find((c) => c.id === bill.customerId) : null;
   if (customer && paise(customer.due) < paise(bill.total)) throw new ShopError('err.alreadyPaid', { name: customer.name });
   const entry = customer?.transactions.find((x) => x.id === id);
   return [

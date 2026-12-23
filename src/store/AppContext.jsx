@@ -92,10 +92,11 @@ export function ShopProvider({ kind, user, cloud, children, waiting }) {
 
   useEffect(() => {
     if (user) {
+      let opened = false;
       backend.current = cloud.openCloudShop(user.uid, since, {
-        onChange: (next, pending) => { setShop(next); setUnsent(pending); },
+        onChange: (next, pending) => { opened = true; setShop(next); setUnsent(pending); },
         // Before the shop is open there is nothing to show the message on.
-        onError: (error) => { setProblem(error); onError.current(error); },
+        onError: (error) => (opened ? onError.current(error) : setProblem(error)),
       });
     } else {
       const first = kind === 'sample' ? sampleShop : emptyShop;

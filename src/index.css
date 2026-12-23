@@ -40,7 +40,7 @@ input:focus-visible, select:focus-visible { outline: none; box-shadow: none; }
 .button-quiet { background: var(--paper); color: var(--ink); }
 .button-tall { flex-direction: column; gap: 0; min-height: 4rem; padding: .5rem; }
 .button-tall small { font-weight: 500; font-size: .9rem; }
-.button-small { min-height: 2.75rem; padding: .25rem .9rem; font-size: 1rem; }
+.button-small { flex: none; white-space: nowrap; min-height: 2.75rem; padding: .25rem .9rem; font-size: 1rem; }
 .button-big { min-height: 4rem; font-size: 1.3rem; padding-inline: 1.75rem; }
 label.button { cursor: pointer; }
 label.button:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
@@ -229,11 +229,11 @@ summary { min-height: 2.75rem; display: flex; align-items: center; font-weight: 
 .sign-how { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; margin-bottom: -.6rem; color: var(--paint); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .sign-how:focus-visible { outline-color: var(--paint); }
 .text-link { display: flex; align-items: center; justify-content: center; }
-.settings .text-link { color: var(--ink); }
+.settings .text-link, .sheet-plain .sheet-inside > .grid .text-button, .pad > .grid .text-button { color: var(--ink); }
 .how { display: grid; gap: 1.25rem; max-width: 64rem; margin: 0 auto; }
 .how-top { display: grid; gap: .6rem; justify-items: start; font-size: 1.1rem; padding: .5rem 0; }
 .how-top h2 { font: 400 clamp(1.8rem, 6vw, 2.6rem)/1.15 'Yatra One', Hind, sans-serif; color: var(--sign); }
-.how-top p, .how-part > p { max-width: 44rem; }
+.how-top p, .how-part p { max-width: 44rem; text-wrap: pretty; }
 .how-part { display: grid; gap: .9rem; padding: 1.25rem; }
 .how-part > h2 { font-size: 1.5rem; }
 .how-part.sheet-paper > .button { width: auto; justify-self: start; }
@@ -251,6 +251,7 @@ summary { min-height: 2.75rem; display: flex; align-items: center; font-weight: 
 .phone, .cloud { display: grid; align-content: start; justify-items: center; gap: .5rem; padding: .75rem .6rem 1rem; border: 4px solid var(--ink); text-align: center; min-width: 0; }
 .sheet-paper .phone h3, .sheet-paper .cloud h3 { margin: 0; color: inherit; }
 .phone { background: var(--wall); border-radius: 1rem; border-top-width: 12px; }
+.phone .button { white-space: normal; padding-inline: .5rem; }
 .phone .jar, .cloud .jar { width: 5.5rem; }
 .phone .slips { width: 100%; text-align: left; }
 .phone .slips li { font-size: .95rem; padding: .4rem .5rem; }

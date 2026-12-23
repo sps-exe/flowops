@@ -64,6 +64,10 @@ test('a sale is saved once, counted, and still there without internet', async ()
   await page.waitForSelector('text=Take ₹260 in cash');
   assert.match(await item(page, 'Tea 250 g').textContent(), /9 packets left/);
 
+  await page.click('.pad >> text=See what this sale changed');
+  await page.waitForSelector('text=This is the bill you just made.');
+  await page.waitForSelector('text=Tea 250 g: 2 packets less');
+
   await page.evaluate(() => navigator.serviceWorker.ready);
   site = 'gone';
   await page.reload();
@@ -76,6 +80,11 @@ test('a sale is saved once, counted, and still there without internet', async ()
   await page.waitForSelector('dialog', { state: 'detached' });
   await page.reload();
   await page.waitForSelector('text=−₹40');
+  await page.locator('.ledger-scroll button', { hasText: '₹260' }).click();
+  await page.click('text=Cancel this bill');
+  await page.click('dialog >> text=Yes');
+  await page.waitForSelector('text=Bill cancelled');
+  assert.equal(await page.locator('.ledger-scroll li', { hasText: '₹260' }).count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
 });
