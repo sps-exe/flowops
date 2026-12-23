@@ -1,0 +1,280 @@
+import { paise, round, sum } from './money.js';
+
+export const PAYMENTS = ['Cash', 'UPI', 'Card', 'Khata'];
+export const LISTS = ['products', 'customers', 'suppliers', 'bills', 'manualEntries'];
+export const emptyShop = (business = {}) => ({
+  business, products: [], customers: [], suppliers: [], bills: [], manualEntries: [],
+});
+
+export class ShopError extends Error {
+  constructor(key, values) {
+    super(key);
+    this.values = values;
+  }
+}
+
+export const newId = () => crypto.randomUUID();
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+// ---- Every change is a list of small steps -------------------------------
+// { list, id, set, add, push, pull } or { list, id, remove: true }
+// `add` is a difference, not a new total, so changes from two phones add up.
+
+const join = (old = [], { push, pull }) => {
+  if (pull) return old.filter((x) => x.id !== pull.id);
+  return old.some((x) => x.id === push.id) ? old : [...old, push];
+};
+
+const applyStep = (item, { set = {}, add = {}, push, pull }) => {
+  const next = { ...item, ...set };
+  for (const [key, by] of Object.entries(add)) next[key] = round((item[key] || 0) + by, 3);
+  if (push || pull) next.transactions = join(item.transactions, { push, pull });
+  return next;
+};
+
+export function applySteps(shop, steps) {
+  const next = { ...shop };
+  for (const step of steps) {
+    if (step.list === 'business') {
+      next.business = { ...next.business, ...step.set };
+      continue;
+    }
+    const items = next[step.list];
+    if (step.remove) next[step.list] = items.filter((x) => x.id !== step.id);
+    else if (items.some((x) => x.id === step.id)) {
+      next[step.list] = items.map((x) => (x.id === step.id ? applyStep(x, step) : x));
+    } else next[step.list] = [...items, applyStep({ id: step.id }, step)];
+  }
+  return next;
+}
+
+export const everythingAsSteps = (shop) => [
+  { list: 'business', set: shop.business },
+  ...LISTS.flatMap((list) => shop[list].map(({ id, ...set }) => ({ list, id, set }))),
+];
+
+// ---- Reading saved records, including ones made by older versions ---------
+const text = (value) => String(value ?? '').trim();
+const amount = (value) => round(value, 2);
+
+const readers = {
+  products: (p) => ({
+    ...p,
+    name: text(p.name),
+    unit: text(p.unit) || 'piece',
+    barcode: text(p.barcode),
+    supplierId: p.supplierId == null ? '' : String(p.supplierId),
+    price: amount(p.price),
+    costPrice: Number(p.costPrice) > 0 ? amount(p.costPrice) : null,
+    stock: round(p.stock, 3),
+    minStock: Math.max(0, round(p.minStock ?? 5, 3)),
+  }),
+  customers: (c) => ({ ...c, name: text(c.name), phone: text(c.phone), due: amount(c.due), transactions: c.transactions || [] }),
+  suppliers: (s) => ({ ...s, name: text(s.name), phone: text(s.phone) }),
+  bills: (b) => ({ ...b, number: Number(b.number ?? b.id) || 0, total: amount(b.total), items: b.items || [] }),
+  // Older versions wrote a khata payment down as a sale, which counted it twice.
+  manualEntries: (e) => ({
+    ...e,
+    amount: amount(e.amount),
+    type: e.description === 'Khata Settlement' ? 'Payment' : e.type,
+    method: e.method || 'Cash',
+  }),
+};
+
+export const readList = (list, items) => items
+  .map((item) => readers[list]({ ...item, id: String(item.id) }))
+  // An item deleted on one phone and sold on another comes back without a name.
+  .filter((item) => !['products', 'customers', 'suppliers'].includes(list) || item.name);
+
+// Older versions let people edit fullName and kept the first name in name.
+export const readBusiness = (b = {}) => ({ ...b, name: text(b.fullName || b.name) });
+export const saveBusiness = (fields) => {
+  if (!fields.name.trim()) throw new ShopError('err.name');
+  if (fields.phone?.trim() && !phoneDigits(fields.phone)) throw new ShopError('err.phone');
+  const set = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.trim()]));
+  return [{ list: 'business', set: { ...set, fullName: set.name } }];
+};
+
+export const readShop = (saved) => ({
+  business: readBusiness(saved.business),
+  ...Object.fromEntries(LISTS.map((list) => [list, readList(list, Array.isArray(saved[list]) ? saved[list] : [])])),
+});
+
+// ---- Stock ----------------------------------------------------------------
+export const isLoose = (unit) => /^(kg|litre)$/i.test(unit);
+export const inStock = (p) => Math.max(0, p.stock);
+export const isLow = (p) => inStock(p) <= p.minStock;
+// A jar is full at three times the level where the owner wants a reminder.
+export const fillLevel = (p, taken = 0) => Math.min(1, Math.max(0, (inStock(p) - taken) / (Math.max(p.minStock, 1) * 3)));
+
+export const lineTotal = (line) => line.total ?? sum([line.price * line.qty]);
+export const billTotal = (lines) => sum(lines.map(lineTotal));
+
+export function saveItem(shop, item) {
+  const old = shop.products.find((p) => p.id === item.id);
+  if (!item.name.trim()) throw new ShopError('err.name');
+  if (!(item.price > 0)) throw new ShopError('err.price');
+  if (shop.products.some((p) => p.id !== item.id && same(p.name, item.name))) throw new ShopError('err.sameItem', { name: item.name });
+  if (item.barcode && shop.products.some((p) => p.id !== item.id && p.barcode === item.barcode)) throw new ShopError('err.sameBarcode');
+  const { id, stock, ...fields } = item;
+  if (!old) return [{ list: 'products', id, set: { ...fields, name: item.name.trim(), stock } }];
+  const set = Object.fromEntries(Object.entries(fields).filter(([key, value]) => old[key] !== value));
+  const by = round(stock - old.stock, 3);
+  return Object.keys(set).length || by ? [{ list: 'products', id, set, ...(by && { add: { stock: by } }) }] : [];
+}
+
+export function addStock(shop, { id, qty, cost }) {
+  const item = shop.products.find((p) => p.id === id);
+  if (!item || !(qty > 0)) throw new ShopError('err.qty');
+  if (!cost) return [{ list: 'products', id, add: { stock: qty } }];
+  // Mix the old and new buying price by how much of each is on the shelf.
+  const old = item.costPrice ? inStock(item) : 0;
+  const costPrice = round(((item.costPrice || 0) * old + cost * qty) / (old + qty));
+  return [{ list: 'products', id, set: { costPrice }, add: { stock: qty } }];
+}
+
+// ---- Bills ----------------------------------------------------------------
+export const nextNumber = (shop) => shop.bills.reduce((top, b) => Math.max(top, b.number), 0) + 1;
+
+const khataStep = (customerId, by, entry) => ({ list: 'customers', id: customerId, add: { due: by }, ...entry });
+
+export function sell(shop, { id, lines, payment, customerId, at }) {
+  if (shop.bills.some((b) => b.id === id)) return [];
+  if (!lines.length) throw new ShopError('err.emptyBill');
+  if (!PAYMENTS.includes(payment)) throw new ShopError('err.payment');
+
+  const items = lines.map((line) => {
+    if (!(line.qty > 0)) throw new ShopError('err.qty');
+    if (!line.id) {
+      if (!(line.price > 0)) throw new ShopError('err.price');
+      return { name: line.name, qty: line.qty, price: line.price, total: lineTotal(line), costPrice: null };
+    }
+    const p = shop.products.find((x) => x.id === line.id);
+    if (!p) throw new ShopError('err.gone', { name: line.name });
+    if (line.qty > inStock(p)) throw new ShopError('err.stock', { name: p.name, left: inStock(p), unit: p.unit });
+    return { id: p.id, name: p.name, unit: p.unit, qty: line.qty, price: line.price, total: lineTotal(line), costPrice: p.costPrice };
+  });
+  const customer = shop.customers.find((c) => c.id === customerId);
+  if (payment === 'Khata' && !customer) throw new ShopError('err.who');
+
+  const total = billTotal(items);
+  const bill = {
+    number: nextNumber(shop), createdAt: at, items, total, payment,
+    status: payment === 'UPI' ? 'pending' : 'done',
+    customerId: customer?.id || null, customerName: customer?.name || '',
+  };
+  return [
+    { list: 'bills', id, set: bill },
+    ...items.filter((i) => i.id).map((i) => ({ list: 'products', id: i.id, add: { stock: -i.qty } })),
+    ...(payment === 'Khata'
+      ? [khataStep(customer.id, total, { push: { id, type: 'credit', amount: total, at, number: bill.number } })]
+      : []),
+  ];
+}
+
+export function cancelBill(shop, id) {
+  const bill = shop.bills.find((b) => b.id === id);
+  if (!bill) return [];
+  const customer = bill.payment === 'Khata' && shop.customers.find((c) => c.id === bill.customerId);
+  if (customer && paise(customer.due) < paise(bill.total)) throw new ShopError('err.alreadyPaid', { name: customer.name });
+  const entry = customer?.transactions.find((x) => x.id === id);
+  return [
+    { list: 'bills', id, remove: true },
+    ...bill.items
+      .filter((i) => shop.products.some((p) => p.id === String(i.id)))
+      .map((i) => ({ list: 'products', id: String(i.id), add: { stock: i.qty } })),
+    ...(customer ? [khataStep(customer.id, -bill.total, entry ? { pull: entry } : {})] : []),
+  ];
+}
+
+export const upiArrived = (id) => [{ list: 'bills', id, set: { status: 'done' } }];
+
+// ---- Khata ----------------------------------------------------------------
+export const phoneDigits = (phone) => {
+  const digits = text(phone).replace(/\D/g, '');
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits[0] === '0') return `91${digits.slice(1)}`;
+  return digits.length >= 11 && digits.length <= 15 ? digits : '';
+};
+
+export function saveCustomer(shop, { id, name, phone = '' }) {
+  if (!name.trim()) throw new ShopError('err.name');
+  if (phone.trim() && !phoneDigits(phone)) throw new ShopError('err.phone');
+  const old = shop.customers.find((c) => c.id === id);
+  if (shop.customers.some((c) => c.id !== id && same(c.name, name))) throw new ShopError('err.sameCustomer', { name: name.trim() });
+  const set = { name: name.trim(), phone: phone.trim() };
+  return [{ list: 'customers', id, set: old ? set : { ...set, due: 0, transactions: [] } }];
+}
+
+export function takePayment(shop, { id, customerId, amount: paid, method, at }) {
+  if (shop.manualEntries.some((e) => e.id === id)) return [];
+  const customer = shop.customers.find((c) => c.id === customerId);
+  if (!customer) throw new ShopError('err.who');
+  if (!(paid > 0)) throw new ShopError('err.amount');
+  if (paise(paid) > paise(customer.due)) throw new ShopError('err.tooMuch', { name: customer.name, due: customer.due });
+  return [
+    { list: 'manualEntries', id, set: { type: 'Payment', amount: paid, method, customerId, description: customer.name, createdAt: at } },
+    khataStep(customerId, -paid, { push: { id, type: 'payment', amount: paid, at } }),
+  ];
+}
+
+// ---- Money written down by hand ---------------------------------------------
+export function addEntry(shop, { id, type, amount: value, description, at }) {
+  if (shop.manualEntries.some((e) => e.id === id)) return [];
+  if (!(value > 0)) throw new ShopError('err.amount');
+  return [{ list: 'manualEntries', id, set: { type, amount: value, description: description.trim(), method: 'Cash', createdAt: at } }];
+}
+
+export function removeEntry(shop, id) {
+  const entry = shop.manualEntries.find((e) => e.id === id);
+  return entry && entry.type !== 'Payment' ? [{ list: 'manualEntries', id, remove: true }] : [];
+}
+
+export function saveSupplier(shop, { id, name, phone = '' }) {
+  if (!name.trim()) throw new ShopError('err.name');
+  if (phone.trim() && !phoneDigits(phone)) throw new ShopError('err.phone');
+  return [{ list: 'suppliers', id, set: { name: name.trim(), phone: phone.trim() } }];
+}
+
+// ---- Totals -----------------------------------------------------------------
+const within = (records, from, to) => records.filter((r) => {
+  const at = new Date(r.createdAt);
+  return at >= from && at < to;
+});
+
+export function report(shop, from, to) {
+  const bills = within(shop.bills, from, to).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const entries = within(shop.manualEntries, from, to);
+  const ofType = (type, method) => sum(entries.filter((e) => e.type === type && (!method || e.method === method)).map((e) => e.amount));
+  const paidBy = Object.fromEntries(PAYMENTS.map((p) => [p, sum(bills.filter((b) => b.payment === p).map((b) => b.total))]));
+
+  const notebook = ofType('Sale');
+  const spent = ofType('Expense');
+  const lines = bills.flatMap((b) => b.items);
+  const known = lines.filter((l) => Number(l.costPrice) > 0);
+  const sales = sum([...bills.map((b) => b.total), notebook]);
+  const withCost = sum(known.map(lineTotal));
+
+  const byItem = {};
+  for (const line of lines) {
+    const row = (byItem[line.name] ??= { name: line.name, unit: line.unit || '', qty: 0, amount: 0 });
+    row.qty = round(row.qty + line.qty, 3);
+    row.amount = sum([row.amount, lineTotal(line)]);
+  }
+  return {
+    bills, entries, sales, spent, notebook, paidBy,
+    cash: sum([paidBy.Cash, notebook, ofType('Payment', 'Cash'), -spent]),
+    collected: ofType('Payment'),
+    collectedCash: ofType('Payment', 'Cash'),
+    profit: sum([withCost, -sum(known.map((l) => l.costPrice * l.qty)), -spent]),
+    unknownCost: sum([sales, -withCost]),
+    unchecked: bills.filter((b) => b.payment === 'UPI' && b.status === 'pending'),
+    top: Object.values(byItem).sort((a, b) => b.amount - a.amount).slice(0, 5),
+  };
+}
+
+export const soldCounts = (shop) => {
+  const counts = {};
+  for (const bill of shop.bills) for (const i of bill.items) if (i.id) counts[i.id] = (counts[i.id] || 0) + 1;
+  return counts;
+};

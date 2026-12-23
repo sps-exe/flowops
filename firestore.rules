@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // A shop is stored under the id of the account that owns it. Nobody else can read or change it.
+    match /stores/{shop} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == shop;
+      }
+
+      allow read, write: if isOwner();
+
+      match /products/{id} { allow read, write: if isOwner(); }
+      match /customers/{id} { allow read, write: if isOwner(); }
+      match /suppliers/{id} { allow read, write: if isOwner(); }
+
+      // A saved bill cannot be rewritten. Sending the same bill twice is refused together with
+      // its stock and khata changes, so a sale never counts twice.
+      match /bills/{id} {
+        allow read, delete: if isOwner();
+        allow create: if isOwner()
+          && request.resource.data.total is number
+          && request.resource.data.total >= 0
+          && request.resource.data.items is list
+          && request.resource.data.items.size() > 0
+          && request.resource.data.payment in ['Cash', 'UPI', 'Card', 'Khata']
+          && request.resource.data.createdAt is string;
+        allow update: if isOwner()
+          && request.resource.data.diff(resource.data).affectedKeys() == ['status'].toSet();
+      }
+
+      match /manualEntries/{id} {
+        allow read, delete: if isOwner();
+        allow create: if isOwner()
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.createdAt is string;
+      }
+    }
+  }
+}
