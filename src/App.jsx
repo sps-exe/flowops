@@ -45,6 +45,8 @@ function Shop({ lockKey, onClose }) {
   const [pin, setPin] = useState(() => localStorage.getItem(lockKey));
   const screen = TABS[hash] || hash === 'settings' ? hash : 'sell';
 
+  useEffect(() => { window.scrollTo(0, 0); }, [screen, id]);
+
   const lock = (next) => {
     if (next) localStorage.setItem(lockKey, next);
     else localStorage.removeItem(lockKey);
