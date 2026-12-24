@@ -72,6 +72,7 @@ const readers = {
     name: text(p.name),
     unit: readUnit(p.unit),
     barcode: text(p.barcode),
+    category: text(p.category),
     supplierId: p.supplierId == null ? '' : String(p.supplierId),
     price: amount(p.price),
     costPrice: Number(p.costPrice) > 0 ? amount(p.costPrice) : null,
@@ -79,7 +80,7 @@ const readers = {
     minStock: Math.max(0, round(p.minStock ?? 5, 3)),
   }),
   customers: (c) => ({ ...c, name: text(c.name), phone: text(c.phone), due: amount(c.due), transactions: c.transactions || [] }),
-  suppliers: (s) => ({ ...s, name: text(s.name), phone: text(s.phone) }),
+  suppliers: (s) => ({ ...s, name: text(s.name), phone: text(s.phone), items: text(s.items), location: text(s.location) }),
   bills: (b) => ({ ...b, number: Number(b.number ?? b.id) || 0, total: amount(b.total), items: b.items || [] }),
   // Older versions wrote a khata payment down as a sale, which counted it twice.
   manualEntries: (e) => ({
@@ -104,6 +105,9 @@ export const saveBusiness = (fields) => {
   return [{ list: 'business', set: { ...set, fullName: set.name } }];
 };
 
+// Owner settings (goal, reminders, GST switch). Kept as text, and they never need a shop name.
+export const savePrefs = (set) => [{ list: 'business', set }];
+
 export const readShop = (saved) => ({
   business: readBusiness(saved.business),
   ...Object.fromEntries(LISTS.map((list) => [list, readList(list, Array.isArray(saved[list]) ? saved[list] : [])])),
@@ -117,7 +121,7 @@ export const isShop = (saved) => {
   const dated = (x) => !Number.isNaN(Date.parse(x.createdAt));
   const line = (l) => l && named(l) && amount(l.qty) && amount(l.price);
   return saved?.business !== null && typeof saved?.business === 'object'
-    && ['name', 'fullName', 'location', 'phone', 'gst'].every((key) => ['string', 'undefined'].includes(typeof saved.business[key]))
+    && ['name', 'fullName', 'owner', 'type', 'location', 'phone', 'gst', 'goal'].every((key) => ['string', 'undefined'].includes(typeof saved.business[key]))
     && has('products', (p) => named(p) && amount(p.price) && amount(p.stock))
     && has('customers', (c) => named(c) && amount(c.due) && Array.isArray(c.transactions) && c.transactions.every((x) => x && amount(x.amount)))
     && has('suppliers', named)
@@ -152,15 +156,16 @@ export function saveItem(shop, given) {
 }
 
 // `once` is the id of this delivery, so pressing the button twice adds it once.
-export function addStock(shop, { id, qty, cost, once }) {
+export function addStock(shop, { id, qty, cost, once, supplierId }) {
   const item = shop.products.find((p) => p.id === id);
   if (item && once && item.lastDelivery === once) return [];
   if (!item || !(qty > 0)) throw new ShopError('err.qty');
-  if (!cost) return [{ list: 'products', id, set: { lastDelivery: once }, add: { stock: qty } }];
+  const from = supplierId === undefined ? {} : { supplierId };
+  if (!cost) return [{ list: 'products', id, set: { ...from, lastDelivery: once }, add: { stock: qty } }];
   // Mix the old and new buying price by how much of each is on the shelf.
   const old = item.costPrice ? inStock(item) : 0;
   const costPrice = round(((item.costPrice || 0) * old + cost * qty) / (old + qty));
-  return [{ list: 'products', id, set: { costPrice, lastDelivery: once }, add: { stock: qty } }];
+  return [{ list: 'products', id, set: { ...from, costPrice, lastDelivery: once }, add: { stock: qty } }];
 }
 
 // ---- Bills ----------------------------------------------------------------
@@ -168,7 +173,10 @@ export const nextNumber = (shop) => shop.bills.reduce((top, b) => Math.max(top, 
 
 const khataStep = (customerId, by, entry) => ({ list: 'customers', id: customerId, add: { due: by }, ...entry });
 
-export function sell(shop, { id, lines, payment, customerId, at }) {
+export const GST_RATE = 0.05;
+export const gstOn = (subtotal) => round(subtotal * GST_RATE);
+
+export function sell(shop, { id, lines, payment, customerId, at, withGst }) {
   if (shop.bills.some((b) => b.id === id)) return [];
   if (!lines.length) throw new ShopError('err.emptyBill');
   if (!PAYMENTS.includes(payment)) throw new ShopError('err.payment');
@@ -187,9 +195,10 @@ export function sell(shop, { id, lines, payment, customerId, at }) {
   const customer = shop.customers.find((c) => c.id === customerId);
   if (payment === 'Khata' && !customer) throw new ShopError('err.who');
 
-  const total = billTotal(items);
+  const gst = withGst ? gstOn(billTotal(items)) : 0;
+  const total = sum([billTotal(items), gst]);
   const bill = {
-    number: nextNumber(shop), createdAt: at, items, total, payment,
+    number: nextNumber(shop), createdAt: at, items, total, payment, ...(gst && { gst }),
     status: payment === 'UPI' ? 'pending' : 'done',
     customerId: customer?.id || null, customerName: customer?.name || '',
   };
@@ -260,11 +269,17 @@ export function removeEntry(shop, id) {
   return entry && entry.type !== 'Payment' ? [{ list: 'manualEntries', id, remove: true }] : [];
 }
 
-export function saveSupplier(shop, { id, name, phone = '' }) {
+export function saveSupplier(shop, { id, name, phone = '', items = '', location = '' }) {
   if (!name.trim()) throw new ShopError('err.name');
   if (phone.trim() && !phoneDigits(phone)) throw new ShopError('err.phone');
-  return [{ list: 'suppliers', id, set: { name: name.trim(), phone: phone.trim() } }];
+  return [{ list: 'suppliers', id, set: { name: name.trim(), phone: phone.trim(), items: items.trim(), location: location.trim() } }];
 }
+
+// Empties a shop. The name goes too, so setup starts again.
+export const wipeSteps = (shop) => [
+  ...LISTS.flatMap((list) => shop[list].map(({ id }) => ({ list, id, remove: true }))),
+  { list: 'business', set: Object.fromEntries(Object.keys(shop.business).map((key) => [key, ''])) },
+];
 
 // ---- Totals -----------------------------------------------------------------
 const within = (records, from, to) => records.filter((r) => {
@@ -283,6 +298,8 @@ export function report(shop, from, to) {
   const lines = bills.flatMap((b) => b.items);
   const known = lines.filter((l) => Number(l.costPrice) > 0);
   const sales = sum([...bills.map((b) => b.total), notebook]);
+  const gst = sum(bills.map((b) => b.gst || 0));
+  const bought = ofType('Stock');
   const withCost = sum(known.map(lineTotal));
 
   const byItem = {};
@@ -292,12 +309,14 @@ export function report(shop, from, to) {
     row.amount = sum([row.amount, lineTotal(line)]);
   }
   return {
-    bills, entries, sales, spent, notebook, paidBy,
-    cash: sum([paidBy.Cash, notebook, ofType('Payment', 'Cash'), -spent]),
+    bills, entries, sales, spent, notebook, paidBy, gst, bought,
+    cash: sum([paidBy.Cash, notebook, ofType('Payment', 'Cash'), -spent, -bought]),
+    // Profit as a share of the sales it was worked out from.
+    margin: withCost ? Math.round((sum([withCost, -sum(known.map((l) => l.costPrice * l.qty)), -spent]) / withCost) * 100) : null,
     collected: ofType('Payment'),
     collectedCash: ofType('Payment', 'Cash'),
     profit: sum([withCost, -sum(known.map((l) => l.costPrice * l.qty)), -spent]),
-    unknownCost: sum([sales, -withCost]),
+    unknownCost: sum([sales, -gst, -withCost]),
     unchecked: bills.filter((b) => b.payment === 'UPI' && b.status === 'pending'),
     top: Object.values(byItem).sort((a, b) => b.amount - a.amount).slice(0, 5),
   };
@@ -308,3 +327,44 @@ export const soldCounts = (shop) => {
   for (const bill of shop.bills) for (const i of bill.items) if (i.id) counts[i.id] = (counts[i.id] || 0) + 1;
   return counts;
 };
+
+// Sold today, sold in the last 7 days and the last time, for each item on the shelf.
+export function salesByItem(shop, now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const week = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+  const stats = {};
+  for (const bill of shop.bills) {
+    const at = new Date(bill.createdAt);
+    for (const line of bill.items) {
+      if (!line.id) continue;
+      const row = (stats[line.id] ??= { today: 0, week: 0, last: '' });
+      if (at >= today) row.today = round(row.today + line.qty, 3);
+      if (at >= week) row.week = round(row.week + line.qty, 3);
+      if (bill.createdAt > row.last) row.last = bill.createdAt;
+    }
+  }
+  return stats;
+}
+
+export const FAST_WEEK = 5;
+export const stockFilters = {
+  all: () => true,
+  low: (p) => isLow(p),
+  fast: (p, stats) => (stats[p.id]?.week || 0) >= FAST_WEEK,
+  slow: (p, stats) => !stats[p.id]?.week,
+};
+
+// The hour of the day with the most bills, or null before there are enough to say.
+export function busiestHour(shop) {
+  if (shop.bills.length < 5) return null;
+  const hours = Array(24).fill(0);
+  for (const bill of shop.bills) hours[new Date(bill.createdAt).getHours()]++;
+  return hours.indexOf(Math.max(...hours));
+}
+
+// Who to ask first: the person who has gone longest without giving money.
+export function askFirst(shop) {
+  const since = (c) => (c.transactions.filter((x) => x.type === 'payment').at(-1) || c.transactions[0])?.at || '';
+  const owing = shop.customers.filter((c) => c.due > 0).map((c) => ({ ...c, since: since(c) }));
+  return owing.sort((a, b) => a.since.localeCompare(b.since) || b.due - a.due)[0] || null;
+}

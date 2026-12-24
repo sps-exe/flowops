@@ -22,6 +22,10 @@ const KNOWN = {
   'auth/configuration-not-found': 'err.setup',
   'auth/unauthorized-domain': 'err.setup',
   'auth/invalid-api-key': 'err.setup',
+  'auth/admin-restricted-operation': 'err.setup',
+  'auth/user-disabled': 'err.disabled',
+  'not-found': 'err.noDatabase',
+  'failed-precondition': 'err.noDatabase',
   'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'err.setup',
 };
 

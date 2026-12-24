@@ -7,7 +7,7 @@ import { canPrintSmall, receiptBytes } from '../src/utils/receipt.js';
 import { applySteps, emptyShop, phoneDigits, saveItem, ShopError } from '../src/utils/shop.js';
 import { TEXT, translator } from '../src/utils/text.js';
 
-const item = { id: 'a', name: '=2+5, "best"', unit: 'kg', price: 45.5, costPrice: 40, stock: 2.5, minStock: 1, barcode: '0012', supplierId: '' };
+const item = { id: 'a', name: '=2+5, "best"', unit: 'kg', price: 45.5, costPrice: 40, stock: 2.5, minStock: 1, barcode: '0012', category: 'Staples', supplierId: '' };
 const shop = applySteps(emptyShop(), saveItem(emptyShop(), item));
 
 test('a name that looks like a formula cannot run in Excel', () => {

@@ -32,6 +32,7 @@ async function change(key, update) {
   });
 }
 
+export const readLocalShop = (key) => change(key, (saved) => saved);
 export const deleteLocalShop = (key) => change(key, () => undefined);
 export const replaceLocalShop = (key, shop) => change(key, () => shop);
 

@@ -1,93 +1,204 @@
 import { useEffect, useState } from 'react';
-import { Settings } from 'lucide-react';
-import Field from './parts/Field.jsx';
-import Front from './parts/Front.jsx';
+import { BarChart2, BookOpen, Package, Receipt, Settings } from 'lucide-react';
 import { Guard } from './parts/Problem.jsx';
-import Lock from './parts/Lock.jsx';
-import Sheet from './parts/Sheet.jsx';
-import SignIn from './parts/SignIn.jsx';
+import { PinPad } from './parts/ui.jsx';
 import useHash from './hooks/useHash.js';
-import HowScreen from './screens/HowScreen.jsx';
+import AuthScreen from './screens/AuthScreen.jsx';
+import BillingScreen from './screens/BillingScreen.jsx';
+import InventoryScreen from './screens/InventoryScreen.jsx';
 import KhataScreen from './screens/KhataScreen.jsx';
-import SellScreen from './screens/SellScreen.jsx';
+import ManualBridgeScreen from './screens/ManualBridgeScreen.jsx';
+import OnboardingScreen from './screens/OnboardingScreen.jsx';
+import ReportsScreen from './screens/ReportsScreen.jsx';
+import RushModeScreen from './screens/RushModeScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
-import StockScreen from './screens/StockScreen.jsx';
-import TotalsScreen from './screens/TotalsScreen.jsx';
+import SetupScreen from './screens/SetupScreen.jsx';
+import WelcomeScreen, { Splash } from './screens/WelcomeScreen.jsx';
 import { LanguageProvider, ShopProvider, useLanguage, useShop } from './store/AppContext.jsx';
+import { hasAccounts } from './services/config.js';
+import { deleteLocalShop, readLocalShop } from './services/localShop.js';
 import { store } from './services/store.js';
-import { saveBusiness } from './utils/shop.js';
+import { dayKey } from './utils/dates.js';
+import { readShop } from './utils/shop.js';
 
 const OPEN_KEY = 'oneflow_open';
+const TABS = [
+  ['bills', 'nav.bills', Receipt],
+  ['khata', 'nav.khata', BookOpen],
+  ['inventory', 'nav.inventory', Package],
+  ['reports', 'nav.insights', BarChart2],
+  ['settings', 'nav.settings', Settings],
+];
+const clock = () => new Date().toTimeString().slice(0, 5);
+const later = (time, hours) => `${String(Number(time.slice(0, 2)) + hours).padStart(2, '0')}${time.slice(2)}`;
 
-const ICONS = {
-  sell: 'M5 3h14v3H5zM6 8h12q2 1 2 4v9H4v-9q0-3 2-4z',
-  khata: 'M5 3h13q2 0 2 2v16H7q-3 0-3-3V4zM8 3v15M11 8h6M11 12h6',
-  stock: 'M3 3v18M21 3v18M3 10h18M3 19h18M7 5h4v5H7zM13 13h5v6h-5zM6 14h4v5H6z',
-  totals: 'M3 8h18v12H3zM3 13h18M10 16h4M6 8V4h12v4',
-};
-const TABS = { sell: 'nav.sell', khata: 'nav.khata', stock: 'nav.stock', totals: 'nav.today' };
+function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
+  const { shop, kind } = useShop();
+  const { t, say } = useLanguage();
+  const [hash, id] = useHash();
+  const [pin, setPin] = useState(() => store.get(lockKey));
+  const [unlocking, setUnlocking] = useState(false);
+  const [rush, setRush] = useState(null);
+  const [now, setNow] = useState(clock);
+  const [eodSeen, setEodSeen] = useState(() => store.get(`${lockKey}_eod`));
+  const { business } = shop;
 
-function NameYourShop({ first, onSave, onClose }) {
-  const { t } = useLanguage();
-  const [name, setName] = useState(first || '');
+  const locked = Boolean(pin);
+  const hidden = ['reports', 'settings', 'manual'];
+  const known = [...TABS.map(([tab]) => tab), 'manual'].includes(hash) ? hash : 'bills';
+  const screen = locked && hidden.includes(known) ? 'bills' : known;
+
+  // Auto rush: once a day, in the two hours after the chosen time, while the app is open.
+  useEffect(() => {
+    const look = () => {
+      const time = clock();
+      setNow(time);
+      const at = business.rushTime;
+      const flag = `${lockKey}_rush`;
+      if (!at || time < at || time >= later(at, 2) || store.get(flag) === dayKey()) return;
+      store.set(flag, dayKey());
+      setRush(Date.now());
+    };
+    const soon = setTimeout(look);
+    const timer = setInterval(look, 20000);
+    return () => { clearTimeout(soon); clearInterval(timer); };
+  }, [business.rushTime, lockKey]);
+
+  const dayEnding = Boolean(business.eodTime) && now >= business.eodTime && eodSeen !== dayKey() && !locked;
+  useEffect(() => {
+    const flag = `${lockKey}_notified`;
+    if (!dayEnding || window.Notification?.permission !== 'granted' || store.get(flag) === dayKey()) return;
+    store.set(flag, dayKey());
+    navigator.serviceWorker?.ready.then((r) => r.showNotification('OneFlow', { body: t('pos.eod'), icon: '/icon-192.png' })).catch(() => {});
+  }, [dayEnding, lockKey, t]);
+
+  // The phone's back button leaves Rush mode.
+  useEffect(() => {
+    if (!rush) return undefined;
+    const leave = () => setRush(null);
+    window.addEventListener('popstate', leave);
+    return () => window.removeEventListener('popstate', leave);
+  }, [rush]);
+
+  const lock = (next) => {
+    store.set(lockKey, next);
+    setPin(next);
+    window.location.hash = 'bills';
+  };
+  const unlock = (typed) => {
+    if (typed !== pin) return false;
+    store.remove(lockKey);
+    setPin(null);
+    setUnlocking(false);
+    say(t('set.unlocked'));
+    return true;
+  };
+  const seeDay = () => {
+    store.set(`${lockKey}_eod`, dayKey());
+    setEodSeen(dayKey());
+    window.location.hash = 'reports';
+  };
+
+  const reminder = (
+    <>
+      {cloudNote}
+      {kind === 'sample' && <p className="text-center text-[12px] font-bold text-slate-500">{t('status.sample')}</p>}
+      {dayEnding && (
+        <div className="card !bg-navy text-white">
+          <p className="font-bold mb-2">🌙 {t('pos.eod')}</p>
+          <button type="button" className="btn btn-amber" onClick={seeDay}>{t('pos.eodGo')}</button>
+        </div>
+      )}
+    </>
+  );
+
   return (
-    <Sheet title={t('own.title')} onClose={onClose}>
-      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); onSave(name); }}>
-        <Field label={t('set.name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
-        <button type="submit" className="button">{t('own.start')}</button>
-        <p className="note">{t('own.note')}</p>
-      </form>
-    </Sheet>
+    <main className="phone-frame flex flex-col">
+      <div className="flex-1 min-h-0" key={screen}>
+        {screen === 'bills' && <BillingScreen tourKey={`${lockKey}_tour`} reminder={reminder} locked={locked} onUnlock={() => setUnlocking(true)} onRush={() => setRush(Date.now())} />}
+        {screen === 'khata' && <KhataScreen id={id} />}
+        {screen === 'inventory' && <InventoryScreen />}
+        {screen === 'reports' && <ReportsScreen />}
+        {screen === 'manual' && <ManualBridgeScreen />}
+        {screen === 'settings' && (
+          <SettingsScreen
+            cloudNote={cloudNote} onLock={lock} onClose={onClose} onSignUp={onSignUp}
+            onTour={() => { store.remove(`${lockKey}_tour`); window.location.hash = 'bills'; }}
+          />
+        )}
+      </div>
+      <nav className="shrink-0 flex bg-white border-t border-surface-200 px-1" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        {TABS.filter(([tab]) => !locked || !hidden.includes(tab)).map(([tab, label, icon]) => {
+          const Icon = icon;
+          const active = screen === tab || (tab === 'reports' && screen === 'manual');
+          return (
+            <a key={tab} href={`#${tab}`} aria-current={active ? 'page' : undefined} className="relative flex-1 min-w-0 flex flex-col items-center gap-0.5 py-1.5">
+              {active && <span className="absolute top-0 w-8 h-[3px] bg-amber rounded-b-full" />}
+              <span className={`w-10 h-9 rounded-2xl flex items-center justify-center ${active ? 'bg-navy text-white' : 'text-slate-500'}`}><Icon size={21} /></span>
+              <span className={`text-[11px] font-bold leading-tight text-center ${active ? 'text-navy' : 'text-slate-500'}`}>{t(label)}</span>
+            </a>
+          );
+        })}
+      </nav>
+      {rush && <RushModeScreen start={rush} onExit={() => { setRush(null); say(t('rush.off')); }} />}
+      {unlocking && <PinPad title={t('set.pinEnter')} help={t('set.pinHelp')} onPin={unlock} onClose={() => setUnlocking(false)} />}
+    </main>
   );
 }
 
-function Shop({ lockKey, onClose }) {
-  const { shop, act, kind, status, user } = useShop();
-  const { t } = useLanguage();
-  const [hash, id] = useHash();
-  const [pin, setPin] = useState(() => store.get(lockKey));
-  const screen = TABS[hash] || ['settings', 'how'].includes(hash) ? hash : 'sell';
+// A new shop sees the four slides and then setup. A shop that already has things goes straight in.
+function Shop({ shopKey, onClose, onSignUp, cloudNote }) {
+  const { shop, kind } = useShop();
+  const slidesKey = `oneflow_slides_${shopKey}`;
+  const [slides, setSlides] = useState(() => !store.get(slidesKey));
+  const { business, products, bills } = shop;
+  const isNew = kind !== 'sample' && !business.setup && !products.length && !bills.length;
 
-  useEffect(() => { window.scrollTo(0, 0); }, [screen, id]);
+  if (slides && (isNew || kind === 'sample')) return <OnboardingScreen onComplete={() => { store.set(slidesKey, 'seen'); setSlides(false); window.location.hash = 'bills'; }} />;
+  if (isNew) return <SetupScreen />;
+  return <Shell lockKey={`oneflow_lock_${shopKey}`} onClose={onClose} onSignUp={onSignUp} cloudNote={cloudNote} />;
+}
 
-  const lock = (next) => {
-    if (next) store.set(lockKey, next);
-    else store.remove(lockKey);
-    setPin(next);
-  };
+// Is the online copy ready for this account? If not, the shop runs on the phone and goes online later.
+function useOnlineCopy(account, say, t) {
+  const [state, setState] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const uid = account?.user.uid;
+  const cloud = account?.cloud;
 
-  return (
-    <>
-      <header className="sign">
-        <div className="sign-board">
-          <h1 className="sign-name">{shop.business.name || 'OneFlow'}</h1>
-          <p className="sign-status">{t(kind === 'sample' && status !== 'memory' ? 'sample.note' : `status.${status}`)}</p>
-          {kind === 'sample' && <a className="sign-how" href="#how" aria-current={screen === 'how' ? 'page' : undefined}>{t('how.link')}</a>}
-          <a className="sign-settings" href="#settings" aria-label={t('nav.settings')} aria-current={screen === 'settings' ? 'page' : undefined}><Settings /></a>
-        </div>
-      </header>
-      <nav className="nav">
-        {Object.entries(TABS).map(([tab, label]) => (
-          <a key={tab} href={`#${tab}`} aria-current={screen === tab ? 'page' : undefined}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[tab]} /></svg>{t(label)}
-          </a>
-        ))}
-      </nav>
-      <main className="main" key={screen} tabIndex={-1}>
-        {screen === 'sell' && <SellScreen />}
-        {screen === 'khata' && <KhataScreen id={id} />}
-        {screen === 'stock' && <StockScreen id={id} />}
-        {screen === 'how' && <HowScreen id={id} />}
-        {pin && (screen === 'totals' || screen === 'settings') ? <Lock pin={pin} onChange={lock} /> : (
-          <>
-            {screen === 'totals' && <TotalsScreen />}
-            {screen === 'settings' && <SettingsScreen onLock={lock} onClose={onClose} />}
-          </>
-        )}
-      </main>
-      {!shop.business.name && <NameYourShop first={user?.displayName} onSave={(name) => act(() => saveBusiness({ name }))} onClose={onClose} />}
-    </>
-  );
+  useEffect(() => {
+    if (!uid) return undefined;
+    let gone = false;
+    const flag = `flowops_cloud_${uid}`;
+    if (store.get(flag)) return undefined;
+    cloud.probe(uid).then(async () => {
+      const waiting = await readLocalShop(`acct_${uid}`);
+      if (waiting) {
+        await cloud.sendWaiting(uid, readShop(waiting));
+        await deleteLocalShop(`acct_${uid}`);
+      }
+      if (gone) return;
+      store.set(flag, 'ready');
+      if (waiting) say(t('cloud.sent'));
+      setState({ uid, mode: 'cloud' });
+    }).catch((error) => {
+      console.warn('Online copy is not ready:', error);
+      if (!gone) setState({ uid, mode: 'phone', code: error.code || error.message });
+    });
+    return () => { gone = true; };
+    // `say` and `t` change with the language, which must not probe again.
+  }, [uid, cloud, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const retry = () => { setState(null); setAttempt((n) => n + 1); };
+  const fail = () => { store.remove(`flowops_cloud_${uid}`); retry(); };
+  useEffect(() => {
+    if (state?.mode !== 'phone') return undefined;
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  });
+  // Checked once per phone. After that the account opens at once, with or without internet.
+  const ready = uid && store.get(`flowops_cloud_${uid}`);
+  return [ready ? { mode: 'cloud' } : state?.uid === uid ? state : null, retry, fail];
 }
 
 // A new version waits until the person asks for it, so one page never mixes old and new files.
@@ -114,21 +225,33 @@ function UpdateNote() {
     navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
     worker.postMessage('update');
   };
-  return <div className="update"><span>{t('update.ready')}</span><button type="button" className="button button-small" onClick={update}>{t('update.now')}</button></div>;
+  return (
+    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[95] w-[min(360px,calc(100%-24px))] flex items-center justify-between gap-3 rounded-2xl bg-navy text-white px-4 py-2 shadow-2xl">
+      <span className="text-sm font-bold">{t('update.ready')}</span>
+      <button type="button" className="btn btn-amber !w-auto !min-h-[40px]" onClick={update}>{t('update.now')}</button>
+    </div>
+  );
 }
 
 function Street() {
-  const { sayError } = useLanguage();
-  const [kind, setKind] = useState(() => store.get(OPEN_KEY));
-  const [rolling, setRolling] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
+  const { t, say, sayError } = useLanguage();
+  const [splash, setSplash] = useState(true);
+  // A build without accounts cannot open one.
+  const [kind, setKind] = useState(() => (store.get(OPEN_KEY) === 'account' && !hasAccounts ? null : store.get(OPEN_KEY)));
+  const [auth, setAuth] = useState(null);
   const [account, setAccount] = useState(null);
+  const [online, retry, fail] = useOnlineCopy(account, say, t);
 
-  const open = (next, page = 'sell') => {
+  useEffect(() => {
+    const timer = setTimeout(() => setSplash(false), 1800);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const open = (next) => {
     store.set(OPEN_KEY, next);
-    window.location.hash = page;
+    window.location.hash = 'bills';
+    setAuth(null);
     setKind(next);
-    setRolling(true);
   };
   const close = () => {
     store.remove(OPEN_KEY);
@@ -136,6 +259,7 @@ function Street() {
     setKind(null);
     setAccount(null);
   };
+  const onPhone = () => { navigator.storage?.persist?.(); open('phone'); };
 
   useEffect(() => {
     if (kind !== 'account') return undefined;
@@ -148,23 +272,31 @@ function Street() {
     return () => { gone = true; stop?.(); };
   }, [kind, sayError]);
 
-  const closed = <Front busy />;
-  const key = account ? account.user.uid : kind;
-  return (
-    <>
-      {kind && (kind !== 'account' || account) && (
-        <ShopProvider key={key} kind={kind} user={account?.user} cloud={account?.cloud} waiting={rolling ? null : closed}>
-          <Shop lockKey={`oneflow_lock_${key}`} onClose={close} />
-        </ShopProvider>
-      )}
-      {kind === 'account' && !account && closed}
-      {(!kind || rolling) && (
-        <Front rolling={rolling} onSample={() => open('sample')} onHow={() => open('sample', 'how')} onOwn={() => { navigator.storage?.persist?.(); open('phone'); }} onSignIn={() => setSigningIn(true)} onGone={() => setRolling(false)} />
-      )}
-      {signingIn && <SignIn onClose={() => setSigningIn(false)} onDone={() => { setSigningIn(false); open('account'); }} />}
-      <UpdateNote />
-    </>
-  );
+  let page;
+  if (splash) page = <Splash />;
+  else if (auth) {
+    page = <AuthScreen start={auth.start} moving={auth.moving} onBack={() => setAuth(null)} onDone={() => open('account')} onPhone={auth.moving ? undefined : onPhone} />;
+  } else if (!kind) {
+    page = <WelcomeScreen onSignUp={() => setAuth({ start: 'register' })} onSignIn={() => setAuth({ start: 'login' })} onSample={() => open('sample')} onPhone={onPhone} />;
+  } else if (kind === 'account' && !(account && online)) page = <Splash />;
+  else {
+    const uid = account?.user.uid;
+    const localKey = online?.mode === 'phone' ? `acct_${uid}` : undefined;
+    const key = uid || kind;
+    const cloudNote = localKey && (
+      <div role="status" className="rounded-2xl bg-amber/10 border border-amber/40 px-4 py-3 text-[13px] font-semibold text-navy">
+        {t('cloud.waiting')} <span className="block text-slate-600">{t('cloud.setup', { code: online.code })}</span>
+        <button type="button" className="link !px-0" onClick={retry}>{t('cloud.retry')}</button>
+      </div>
+    );
+    page = (
+      <ShopProvider key={localKey || key} kind={kind} user={account?.user} cloud={account?.cloud} localKey={localKey} onCloudFail={fail} waiting={<Splash />}>
+        <Shop shopKey={key} onClose={close} onSignUp={(moving) => setAuth({ start: 'register', moving })} cloudNote={cloudNote} />
+      </ShopProvider>
+    );
+  }
+
+  return <>{page}<UpdateNote /></>;
 }
 
 export default function App() {

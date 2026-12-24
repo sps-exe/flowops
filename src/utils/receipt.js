@@ -39,6 +39,7 @@ export function receiptBytes(business, bill) {
     text(`${item.name}\n`);
     text(pair(`  ${item.qty} x ${money(item.price)}`, money(lineTotal(item))));
   }
+  if (bill.gst) text(pair('GST 5%', money(bill.gst)));
   text(line);
   out.push(...BIG);
   text(`Rs ${money(bill.total)}\n`);

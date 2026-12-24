@@ -16,17 +16,18 @@ const DAY = [
   ['18:25', 'K1', [2, 3], [10, 2]], ['19:05', 'UPI', [12, 1], [9, 3]], ['19:50', 'Cash', [13, 1], [14, 1]],
 ];
 
+const CATEGORY = 'Staples Staples Staples Staples Oil Snacks Staples Drinks Dairy Snacks Home Spices Drinks Home Spices'.split(' ');
 const PEOPLE = ['Ramesh (tea stall)', 'Sunita ji', 'Imran bhai', 'Meera didi'];
 
 export function sampleShop(now = new Date()) {
   let shop = {
-    ...emptyShop({ name: 'Gupta Kirana Store' }),
+    ...emptyShop({ name: 'Gupta Kirana Store', owner: 'Gupta ji', location: 'Sonipat', goal: '4000', setup: 'done' }),
     suppliers: [{ id: 's1', name: 'Mandi wholesale', phone: '' }, { id: 's2', name: 'City distributor', phone: '' }],
   };
   const run = (steps) => { shop = applySteps(shop, steps); };
 
   ITEMS.forEach(([name, unit, price, costPrice, stock, minStock, supplier], i) => run(saveItem(shop, {
-    id: `i${i}`, name, unit, price, costPrice, stock, minStock, supplierId: `s${supplier}`, barcode: '',
+    id: `i${i}`, name, unit, price, costPrice, stock, minStock, supplierId: `s${supplier}`, barcode: '', category: CATEGORY[i],
   })));
   PEOPLE.forEach((name, i) => run(saveCustomer(shop, { id: `c${i}`, name })));
 

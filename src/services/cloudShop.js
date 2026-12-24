@@ -1,10 +1,10 @@
 import { initializeApp } from 'firebase/app';
 import {
-  createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut,
+  createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile,
 } from 'firebase/auth';
 import {
   arrayRemove, arrayUnion, clearIndexedDbPersistence, collection, doc, increment, initializeFirestore, onSnapshot, orderBy,
-  persistentLocalCache, getDocsFromServer, persistentMultipleTabManager, query, terminate, where, writeBatch,
+  persistentLocalCache, getDocFromCache, getDocFromServer, getDocsFromServer, persistentMultipleTabManager, query, terminate, where, writeBatch,
 } from 'firebase/firestore';
 import { applySteps, emptyShop, everythingAsSteps, LISTS, readBusiness, readList, ShopError } from '../utils/shop.js';
 import { firebaseConfig } from './config.js';
@@ -18,7 +18,12 @@ export const db = initializeFirestore(app, {
 
 export const watchUser = (onUser) => onAuthStateChanged(auth, onUser);
 export const signIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
-export const signUp = (email, password) => createUserWithEmailAndPassword(auth, email, password);
+export async function signUp(email, password, name) {
+  const made = await createUserWithEmailAndPassword(auth, email, password);
+  // The account exists now, so a failure to add the name must not look like a failed sign-up.
+  if (name) await updateProfile(made.user, { displayName: name }).catch(console.warn);
+  return made;
+}
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 
 // Leaves nothing of this shop behind for the next person who uses the phone.
@@ -59,6 +64,22 @@ export function write(uid, steps) {
   return Promise.all(saves);
 }
 
+const within = (job, ms) => {
+  let timer;
+  const tooLong = new Promise((_, reject) => { timer = setTimeout(() => reject(new ShopError('err.internet')), ms); });
+  return Promise.race([job, tooLong]).finally(() => clearTimeout(timer));
+};
+
+// Asks the server itself, so a database that was never set up is found out instead of waited for.
+// A phone that already holds this shop may open it without asking.
+export const probe = (uid, ms = 8000) => within(getDocFromServer(doc(db, 'stores', uid)), ms).catch(async (error) => {
+  const cached = await getDocFromCache(doc(db, 'stores', uid)).catch(() => null);
+  if (!cached?.exists()) throw error;
+});
+
+// Sends a shop that waited on this phone while the online copy was not ready.
+export const sendWaiting = (uid, shop) => within(write(uid, everythingAsSteps(shop)), 60000);
+
 // Everything online, however old. Screens only keep the last two months.
 export async function readWholeShop(uid) {
   const lists = await Promise.all(LISTS.map((list) => getDocsFromServer(collection(db, 'stores', uid, list))));
@@ -70,9 +91,7 @@ export async function moveShop(uid, shop) {
   const online = await readWholeShop(uid);
   const stranger = LISTS.some((list) => online[list].some((x) => !shop[list].some((y) => y.id === x.id)));
   if (stranger) throw new ShopError('err.otherShop');
-  let timer;
-  const tooLong = new Promise((_, reject) => { timer = setTimeout(() => reject(new ShopError('err.internet')), 60000); });
-  await Promise.race([write(uid, everythingAsSteps(shop)), tooLong]).finally(() => clearTimeout(timer));
+  await within(write(uid, everythingAsSteps(shop)), 60000);
 }
 
 export function openCloudShop(uid, since, { onChange, onError }) {

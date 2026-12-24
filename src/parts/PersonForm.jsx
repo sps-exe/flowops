@@ -20,8 +20,8 @@ export function PersonForm({ person, onSaved, onCancel }) {
       <Field label={t('person.name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
       <Field label={t('person.phone')} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" maxLength={20} />
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" className="button button-quiet" onClick={onCancel}>{t('go.cancel')}</button>
-        <button type="submit" className="button">{t('person.save')}</button>
+        <button type="button" className="btn btn-quiet" onClick={onCancel}>{t('go.cancel')}</button>
+        <button type="submit" className="btn">{t('person.save')}</button>
       </div>
     </form>
   );

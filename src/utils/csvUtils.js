@@ -28,16 +28,16 @@ export function parseCSV(source) {
   return rows.filter((row) => row.some(Boolean));
 }
 
-export const ITEM_HEADERS = ['Name', 'Unit', 'Selling price', 'Buying price', 'In stock', 'Remind at', 'Barcode'];
+export const ITEM_HEADERS = ['Name', 'Unit', 'Selling price', 'Buying price', 'In stock', 'Remind at', 'Barcode', 'Category'];
 export const itemsToCSV = (products) => toCSV(
   ITEM_HEADERS,
-  products.map((p) => [p.name, p.unit, p.price, p.costPrice ?? '', p.stock, p.minStock, p.barcode]),
+  products.map((p) => [p.name, p.unit, p.price, p.costPrice ?? '', p.stock, p.minStock, p.barcode, p.category]),
 );
 
 const ALIASES = {
   name: ['name', 'item', 'item name'], unit: ['unit'], price: ['selling price', 'price', 'mrp'],
   costPrice: ['buying price', 'cost price', 'costprice'], stock: ['in stock', 'stock', 'quantity'],
-  minStock: ['remind at', 'min stock', 'minstock'], barcode: ['barcode'],
+  minStock: ['remind at', 'min stock', 'minstock'], barcode: ['barcode'], category: ['category'],
 };
 
 // Adds new items and updates the ones with the same name. Rows that make no sense are counted, not guessed.
@@ -67,6 +67,7 @@ export function itemsFromCSV(shop, source) {
       minStock: number('minStock', old?.minStock ?? 5, 3),
       barcode: (!ruined && read('barcode')) || old?.barcode || '',
       supplierId: old?.supplierId || '',
+      category: read('category') || old?.category || '',
     };
     try {
       if ([item.price, item.costPrice, item.stock, item.minStock].includes(null)) throw new Error('number');
