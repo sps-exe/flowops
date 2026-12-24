@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import useBack from '../hooks/useBack.js';
 import { Check, ChevronRight } from 'lucide-react';
 import Field, { number } from '../parts/Field.jsx';
 import { LanguagePick } from '../parts/ui.jsx';
@@ -8,7 +9,7 @@ import { store } from '../services/store.js';
 import { readNumber, rupees } from '../utils/money.js';
 import { saveBusiness, savePrefs, ShopError } from '../utils/shop.js';
 
-export default function SetupScreen() {
+export default function SetupScreen({ onExit }) {
   const { shop, act, user } = useShop();
   const { t, language, sayError } = useLanguage();
   const [step, setStep] = useState(1);
@@ -16,6 +17,8 @@ export default function SetupScreen() {
   const [owner, setOwner] = useState(shop.business.owner || '');
   const [picked, setPicked] = useState({});
 
+  const back = () => (step > 1 ? setStep(step - 1) : onExit());
+  useBack(back);
   const chosen = Object.entries(picked);
   const toggle = (i) => setPicked(({ [i]: had, ...rest }) => (had ? rest : { ...rest, [i]: { price: String(STARTER[i][2]), stock: '10' } }));
   const change = (i, key, value) => setPicked((old) => ({ ...old, [i]: { ...old[i], [key]: value } }));
@@ -87,7 +90,7 @@ export default function SetupScreen() {
             {step < 3 ? t('go.next') : chosen.length ? t('setup.add', { n: chosen.length }) : t('setup.none')}
             <ChevronRight size={20} />
           </button>
-          {step > 1 && <div className="text-center"><button type="button" className="link" onClick={() => setStep(step - 1)}>{t('go.back')}</button></div>}
+          <div className="text-center"><button type="button" className="link" onClick={back}>{t('go.back')}</button></div>
         </footer>
       </form>
     </main>

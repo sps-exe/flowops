@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import useBack from '../hooks/useBack.js';
 import { useLanguage } from '../store/AppContext.jsx';
 
 const slides = (t) => [
@@ -124,6 +125,7 @@ export default function OnboardingScreen({ onComplete }) {
   const all = slides(t);
   const slide = all[current];
   const last = current === all.length - 1;
+  useBack(() => setCurrent((n) => Math.max(0, n - 1)));
 
   return (
     <main className="phone-frame screen-enter">

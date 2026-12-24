@@ -107,6 +107,14 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
     setSearch('');
     setOpen(null);
   };
+  const more = (line) => {
+    if (!line.id) return setQty(line.key, line.qty + 1);
+    const item = products.find((p) => p.id === line.id);
+    if (item) return put(item, 1);
+    // Deleted from the shelf since it was added.
+    setQty(line.key, 0);
+    return sayError(new ShopError('err.gone', { name: line.name }));
+  };
   const pick = (item) => (isLoose(item.unit) ? setOpen({ kind: 'loose', item }) : put(item, 1));
 
   useBarcodeScanner((code) => {
@@ -264,7 +272,7 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
                       <>
                         <button type="button" className="icon-btn" aria-label={t('go.less', line)} onClick={() => setQty(line.key, line.qty - 1)}><Minus size={18} /></button>
                         <b className="min-w-[24px] text-center text-navy">{line.qty}</b>
-                        <button type="button" className="icon-btn !bg-navy !text-white" aria-label={t('go.more', line)} onClick={() => (line.id ? put(products.find((p) => p.id === line.id), 1) : setQty(line.key, line.qty + 1))}><Plus size={18} /></button>
+                        <button type="button" className="icon-btn !bg-navy !text-white" aria-label={t('go.more', line)} onClick={() => more(line)}><Plus size={18} /></button>
                       </>
                     )}
                     <button type="button" className="icon-btn" aria-label={t('go.remove', line)} onClick={() => setQty(line.key, 0)}><X size={18} /></button>
@@ -275,7 +283,11 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
             <div className="card space-y-2">
               <p className="flex justify-between text-slate-500 font-medium"><span>{t('pos.subtotal')}</span><b className="text-navy">{rupees(draftTotal)}</b></p>
               <div className="flex items-center justify-between text-slate-500 font-medium">
-                <label className="flex items-center gap-2 min-h-[44px]"><input type="checkbox" className="w-5 h-5 accent-emerald-600" checked={withGst} onChange={(e) => act(() => savePrefs({ gstOn: e.target.checked ? 'on' : '' }))} />{t('pos.gst')}</label>
+                <label className="flex items-center gap-2 min-h-[44px]"><input type="checkbox" className="w-5 h-5 accent-emerald-600" checked={withGst} onChange={(e) => {
+                  // Read now: a phone shop runs the step later, after React has reset the box.
+                  const on = e.target.checked;
+                  act(() => savePrefs({ gstOn: on ? 'on' : '' }));
+                }} />{t('pos.gst')}</label>
                 <b>{rupees(gst)}</b>
               </div>
               <p className="flex justify-between font-black text-[22px] text-navy"><span>{t('pos.total')}</span><span className="text-emerald-dark">{rupees(total)}</span></p>

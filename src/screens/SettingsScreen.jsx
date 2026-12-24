@@ -49,6 +49,24 @@ function EditProfile({ onClose }) {
   );
 }
 
+// The PIN is typed twice, so one wrong tap does not lock the owner out.
+function NewPin({ onPin, onClose }) {
+  const { t } = useLanguage();
+  const [first, setFirst] = useState('');
+  const [missed, setMissed] = useState(false);
+  const typed = (pin) => {
+    if (!first) {
+      setMissed(false);
+      setFirst(pin);
+    } else if (pin === first) onPin(pin);
+    else {
+      setMissed(true);
+      setFirst('');
+    }
+  };
+  return <PinPad key={first ? 'again' : 'new'} title={t(first ? 'set.pinAgain' : 'set.pinNew')} help={t('set.accessNote')} error={missed ? t('set.pinNoMatch') : ''} onPin={typed} onClose={onClose} />;
+}
+
 // A time of day with an on/off switch. Empty means off.
 function TimeSwitch({ label, value, fallback, onChange }) {
   const { t } = useLanguage();
@@ -134,6 +152,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
       await cloud.leave(user.uid);
       store.remove(`oneflow_bill_${user.uid}`);
       store.remove(`flowops_cloud_${user.uid}`);
+      store.remove(`flowops_new_${user.uid}`);
       onClose();
       window.location.reload();
     } catch (error) {
@@ -184,7 +203,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
         <Card icon={Globe} title={t('set.language')}><LanguagePick /></Card>
 
         <Card title={`💾 ${t('set.backup')}`}>
-          <button type="button" className="btn btn-green" onClick={() => openWhatsApp(summaryText(business, today, dayKey(), t), business.phone)}>{t('set.backupWa')}</button>
+          <button type="button" className="btn btn-green" onClick={() => openWhatsApp(summaryText(business, today, when(new Date(), language, { day: 'numeric', month: 'long', year: 'numeric' }), t), business.phone)}>{t('set.backupWa')}</button>
           <button type="button" className="btn btn-quiet" onClick={backup}>{t('set.backupFile')}</button>
           {(kind === 'phone' || localKey) && <label className="btn btn-quiet cursor-pointer">{t('set.restore')}<input type="file" accept=".json,application/json" className="sr-only" onChange={restore} /></label>}
         </Card>
@@ -208,7 +227,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
       </div>
 
       {open?.kind === 'profile' && <EditProfile onClose={close} />}
-      {open?.kind === 'lock' && <PinPad title={t('set.pinNew')} help={t('set.accessNote')} onClose={close} onPin={(pin) => { close(); onLock(pin); }} />}
+      {open?.kind === 'lock' && <NewPin onClose={close} onPin={(pin) => { close(); onLock(pin); }} />}
       {open?.kind === 'out' && <Ask question={t('set.signOutAsk')} onYes={signOut} onClose={close} />}
       {open?.kind === 'reset' && <Ask question={t('set.resetAsk')} onYes={reset} onClose={close} />}
       {open?.kind === 'restore' && <Ask question={t('set.restoreAsk', { items: open.shop.products.length, bills: open.shop.bills.length, people: open.shop.customers.length })} onYes={() => { close(); replace(open.shop, 'set.restored'); }} onClose={close} />}

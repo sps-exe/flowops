@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { BarChart2, BookOpen, Package, Receipt, Settings } from 'lucide-react';
+import Field, { number } from './parts/Field.jsx';
 import { Guard } from './parts/Problem.jsx';
+import Sheet from './parts/Sheet.jsx';
 import { PinPad } from './parts/ui.jsx';
 import useHash from './hooks/useHash.js';
+import { explain } from './utils/errors.js';
 import AuthScreen from './screens/AuthScreen.jsx';
 import BillingScreen from './screens/BillingScreen.jsx';
 import InventoryScreen from './screens/InventoryScreen.jsx';
@@ -19,7 +22,7 @@ import { hasAccounts } from './services/config.js';
 import { deleteLocalShop, readLocalShop } from './services/localShop.js';
 import { store } from './services/store.js';
 import { dayKey } from './utils/dates.js';
-import { readShop } from './utils/shop.js';
+import { phoneDigits, readShop } from './utils/shop.js';
 
 const OPEN_KEY = 'oneflow_open';
 const TABS = [
@@ -32,12 +35,45 @@ const TABS = [
 const clock = () => new Date().toTimeString().slice(0, 5);
 const later = (time, hours) => `${String(Number(time.slice(0, 2)) + hours).padStart(2, '0')}${time.slice(2)}`;
 
+// A forgotten helper PIN: the account password opens it. A shop without an account asks for something
+// the owner saved in it (their phone number, or else the shop name).
+function ForgotPin({ onDone, onClose }) {
+  const { shop, user, cloud } = useShop();
+  const { t } = useLanguage();
+  const [value, setValue] = useState('');
+  const [wrong, setWrong] = useState('');
+  const phone = phoneDigits(shop.business.phone);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (user) {
+      try {
+        await cloud.signIn(user.email, value);
+      } catch (error) {
+        return setWrong(explain(error, t));
+      }
+    } else if (phone ? phoneDigits(value) !== phone : value.trim().toLowerCase() !== shop.business.name.trim().toLowerCase()) {
+      return setWrong(t('set.pinNotOwner'));
+    }
+    return onDone();
+  };
+  return (
+    <Sheet title={t('set.pinForgot')} onClose={onClose}>
+      <form className="grid gap-3" onSubmit={submit}>
+        <Field label={t(user ? 'auth.password' : phone ? 'set.phone' : 'set.name')} value={value} onChange={(e) => setValue(e.target.value)} {...(user ? { type: 'password', autoComplete: 'current-password' } : phone ? { ...number, type: 'tel' } : {})} autoFocus />
+        {wrong && <p role="alert" className="text-rose-dark text-[14px] font-bold">{wrong}</p>}
+        <button type="submit" className="btn">{t('set.pinRemove')}</button>
+      </form>
+    </Sheet>
+  );
+}
+
 function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
   const { shop, kind } = useShop();
   const { t, say } = useLanguage();
   const [hash, id] = useHash();
   const [pin, setPin] = useState(() => store.get(lockKey));
   const [unlocking, setUnlocking] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [rush, setRush] = useState(null);
   const [now, setNow] = useState(clock);
   const [eodSeen, setEodSeen] = useState(() => store.get(`${lockKey}_eod`));
@@ -72,25 +108,28 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
     navigator.serviceWorker?.ready.then((r) => r.showNotification('OneFlow', { body: t('pos.eod'), icon: '/icon-192.png' })).catch(() => {});
   }, [dayEnding, lockKey, t]);
 
-  // The phone's back button leaves Rush mode.
+  // A lock set or lifted in another tab counts here too.
   useEffect(() => {
-    if (!rush) return undefined;
-    const leave = () => setRush(null);
-    window.addEventListener('popstate', leave);
-    return () => window.removeEventListener('popstate', leave);
-  }, [rush]);
+    const update = (e) => { if (e.key === lockKey) setPin(store.get(lockKey)); };
+    window.addEventListener('storage', update);
+    return () => window.removeEventListener('storage', update);
+  }, [lockKey]);
 
   const lock = (next) => {
     store.set(lockKey, next);
     setPin(next);
     window.location.hash = 'bills';
   };
-  const unlock = (typed) => {
-    if (typed !== pin) return false;
+  const open = () => {
     store.remove(lockKey);
     setPin(null);
     setUnlocking(false);
+    setForgot(false);
     say(t('set.unlocked'));
+  };
+  const unlock = (typed) => {
+    if (typed !== pin) return false;
+    open();
     return true;
   };
   const seeDay = () => {
@@ -141,21 +180,53 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
         })}
       </nav>
       {rush && <RushModeScreen start={rush} onExit={() => { setRush(null); say(t('rush.off')); }} />}
-      {unlocking && <PinPad title={t('set.pinEnter')} help={t('set.pinHelp')} onPin={unlock} onClose={() => setUnlocking(false)} />}
+      {unlocking && <PinPad title={t('set.pinEnter')} help={t('set.pinHelp')} onPin={unlock} onClose={() => setUnlocking(false)} onForgot={() => { setUnlocking(false); setForgot(true); }} />}
+      {forgot && <ForgotPin onDone={open} onClose={() => setForgot(false)} />}
     </main>
   );
 }
 
 // A new shop sees the four slides and then setup. A shop that already has things goes straight in.
 function Shop({ shopKey, onClose, onSignUp, cloudNote }) {
-  const { shop, kind } = useShop();
+  const { shop, kind, user, cloud, localKey } = useShop();
+  const { t, sayError } = useLanguage();
+  const [fresh, setFresh] = useState(() => store.get(`flowops_new_${shopKey}`));
   const slidesKey = `oneflow_slides_${shopKey}`;
   const [slides, setSlides] = useState(() => !store.get(slidesKey));
   const { business, products, bills } = shop;
   const isNew = kind !== 'sample' && !business.setup && !products.length && !bills.length;
 
+  // Out of an account setup: nothing has been typed yet, so only the sign-in is undone.
+  const exit = async () => {
+    if (!user) return onClose();
+    try {
+      await cloud.leave(user.uid);
+      store.remove(`flowops_cloud_${user.uid}`);
+      store.remove(`flowops_new_${user.uid}`);
+      onClose();
+      window.location.reload();
+    } catch (error) {
+      sayError(error);
+    }
+    return null;
+  };
+
+  // Signed in to an account whose online shop has not answered. Setting up a "new" shop here
+  // would later be written over the real one, so it is only done when asked for.
+  if (isNew && localKey && !fresh) {
+    return (
+      <main className="phone-frame screen-enter">
+        <div className="h-full overflow-y-auto flex flex-col justify-center gap-4 px-6">
+          {cloudNote}
+          <p className="text-navy font-bold text-center">{t('cloud.reach')}</p>
+          <button type="button" className="btn btn-quiet" onClick={() => { store.set(`flowops_new_${shopKey}`, '1'); setFresh('1'); }}>{t('cloud.newShop')}</button>
+          <button type="button" className="link" onClick={exit}>{t('set.signOut')}</button>
+        </div>
+      </main>
+    );
+  }
   if (slides && (isNew || kind === 'sample')) return <OnboardingScreen onComplete={() => { store.set(slidesKey, 'seen'); setSlides(false); window.location.hash = 'bills'; }} />;
-  if (isNew) return <SetupScreen />;
+  if (isNew) return <SetupScreen onExit={exit} />;
   return <Shell lockKey={`oneflow_lock_${shopKey}`} onClose={onClose} onSignUp={onSignUp} cloudNote={cloudNote} />;
 }
 
@@ -179,6 +250,7 @@ function useOnlineCopy(account, say, t) {
       }
       if (gone) return;
       store.set(flag, 'ready');
+      store.remove(`flowops_new_${uid}`);
       if (waiting) say(t('cloud.sent'));
       setState({ uid, mode: 'cloud' });
     }).catch((error) => {

@@ -5,6 +5,21 @@ import { isLoose } from './shop.js';
 export const LANGUAGES = [['en', 'English'], ['hi', 'हिंदी'], ['mix', 'Hinglish']];
 
 export const TEXT = {
+  'set.pinAgain': ['Type the same 4 numbers again', 'वही 4 अंक फिर डालें', 'Wahi 4 number phir daalo'],
+  'set.pinNoMatch': ['The two did not match. Choose again.', 'दोनों अलग थे। फिर से चुनें।', 'Dono alag the. Phir se chuno.'],
+  'set.pinWrong': ['Wrong PIN', 'गलत PIN', 'Galat PIN'],
+  'set.pinForgot': ['I forgot the PIN', 'PIN भूल गया', 'PIN bhool gaya'],
+  'set.pinRemove': ['Remove the lock', 'लॉक हटाएँ', 'Lock hatao'],
+  'set.pinNotOwner': ['That does not match what this shop has saved.', 'यह इस दुकान में सेव जानकारी से नहीं मिलता।', 'Ye is dukaan mein saved jaankari se nahi milta.'],
+  'cloud.reach': ['Your online shop could not be opened yet. Connect and try again.', 'आपकी ऑनलाइन दुकान अभी नहीं खुली। इंटरनेट जोड़कर फिर कोशिश करें।', 'Aapki online dukaan abhi nahi khuli. Internet jodkar phir koshish karo.'],
+  'cloud.newShop': ['I have no shop yet. Set up a new one', 'मेरी दुकान अभी नहीं बनी। नई बनाएँ', 'Meri dukaan abhi nahi bani. Nayi banao'],
+  'sup.delete': ['Delete this supplier', 'यह सप्लायर हटाएँ', 'Ye supplier hatao'],
+  'sup.deleteAsk': ['Delete {name}?', '{name} को हटाएँ?', '{name} ko hatayein?'],
+  'khata.delete': ['Delete this person', 'यह नाम हटाएँ', 'Ye naam hatao'],
+  'khata.deleteAsk': ['Delete {name} from the khata?', '{name} को खाते से हटाएँ?', '{name} ko khata se hatayein?'],
+  'khata.undo': ['Undo', 'वापस लें', 'Undo'],
+  'khata.undoAsk': ['Undo {amount} from {name}? It goes back on their khata.', '{name} के {amount} वापस लें? यह खाते में फिर जुड़ जाएगा।', '{name} ke {amount} undo karein? Ye khate mein phir jud jayega.'],
+  'err.hasDue': ['{name} still has {due} on the khata. Settle it first.', '{name} के खाते में {due} बाकी है। पहले हिसाब साफ़ करें।', '{name} ke khate mein {due} baaki hai. Pehle hisaab saaf karo.'],
   'go.cancel': ['Go back', 'वापस', 'Wapas'],
   'go.yes': ['Yes', 'हाँ', 'Haan'],
   'go.close': ['Close', 'बंद करें', 'Band karo'],

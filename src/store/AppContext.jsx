@@ -29,6 +29,13 @@ const lastMonth = () => {
   return new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
 };
 
+// The open bill follows the shelf: a price changed in Stock reaches the lines already added.
+const freshen = (lines, products) => lines.map((line) => {
+  const item = line.id && products.find((p) => p.id === line.id);
+  if (!item || (item.price === line.price && item.name === line.name && item.unit === line.unit)) return line;
+  return { ...line, name: item.name, unit: item.unit, price: item.price, total: item.price === line.price ? line.total : undefined };
+});
+
 export function LanguageProvider({ children }) {
   const [language, setLanguageState] = useState(readLanguage);
   const [toast, setToast] = useState(null);
@@ -152,7 +159,9 @@ export function ShopProvider({ kind, user, cloud, localKey, onCloudFail, childre
     }
   }, []);
 
-  const putLine = (line) => setDraft((old) => {
+  const products = shop?.products || [];
+  const putLine = (line) => setDraft((draftNow) => {
+    const old = { ...draftNow, lines: freshen(draftNow.lines, products) };
     const same = line.id && old.lines.find((l) => l.id === line.id);
     if (!same) return { ...old, lines: [...old.lines, { key: line.id || newId(), ...line }] };
     const total = same.total || line.total ? round((same.total ?? same.price * same.qty) + (line.total ?? line.price * line.qty)) : undefined;
@@ -161,17 +170,18 @@ export function ShopProvider({ kind, user, cloud, localKey, onCloudFail, childre
 
   const setQty = (lineKey, qty, total) => setDraft((old) => ({
     ...old,
-    lines: old.lines.flatMap((l) => (l.key !== lineKey ? l : qty > 0 ? { ...l, qty, total } : [])),
+    lines: freshen(old.lines, products).flatMap((l) => (l.key !== lineKey ? l : qty > 0 ? { ...l, qty, total } : [])),
   }));
 
   if (!shop) return problem ? <Problem error={problem} title="problem.shop" t={t} /> : waiting;
 
+  const lines = freshen(draft.lines, products);
   const value = {
     kind, shop, act, user, cloud, since, setSince, localKey,
-    draft, putLine, setQty,
+    draft: { ...draft, lines }, putLine, setQty,
     clearDraft: () => setDraft(emptyDraft()),
-    draftTotal: billTotal(draft.lines),
-    taken: Object.fromEntries(draft.lines.filter((l) => l.id).map((l) => [l.id, l.qty])),
+    draftTotal: billTotal(lines),
+    taken: Object.fromEntries(lines.filter((l) => l.id).map((l) => [l.id, l.qty])),
     status: forgetful ? 'memory' : localKey ? 'waiting' : kind !== 'account' ? 'phone' : !online ? 'offline' : unsent ? 'sending' : 'online',
   };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

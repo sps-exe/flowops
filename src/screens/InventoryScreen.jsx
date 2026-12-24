@@ -132,6 +132,7 @@ function SupplierForm({ supplier, onDone }) {
   const { act } = useShop();
   const { t } = useLanguage();
   const [id] = useState(() => supplier?.id || newId());
+  const [asking, setAsking] = useState(false);
   const [form, setForm] = useState({ name: supplier?.name || '', phone: supplier?.phone || '', items: supplier?.items || '', location: supplier?.location || '' });
   const save = async (e) => {
     e.preventDefault();
@@ -143,6 +144,8 @@ function SupplierForm({ supplier, onDone }) {
         <Field key={key} label={t(label)} value={form[key]} type={key === 'phone' ? 'tel' : 'text'} maxLength={max} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
       ))}
       <button type="submit" className="btn">{t('go.save')}</button>
+      {supplier && <button type="button" className="link !text-rose-dark" onClick={() => setAsking(true)}>{t('sup.delete')}</button>}
+      {asking && <Ask question={t('sup.deleteAsk', { name: supplier.name })} onClose={() => setAsking(false)} onYes={async () => { if (await act(() => [{ list: 'suppliers', id, remove: true }])) onDone(); }} />}
     </form>
   );
 }
@@ -168,7 +171,7 @@ function More({ onClose }) {
       Object.assign(result, counts);
       return steps;
     });
-    if (saved) say([t('stock.itemsDone', result), result.barcodes && t('stock.barcodes', { n: result.barcodes })].filter(Boolean).join(' '));
+    if (saved) say([t('stock.itemsDone', result), result.barcodes && t('stock.barcodes', { n: result.barcodes })].filter(Boolean).join(' '), true);
   };
 
   return (

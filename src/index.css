@@ -83,4 +83,7 @@ body {
   [data-print], [data-print] * { visibility: visible; }
   [data-print] { position: fixed; inset: 0 0 auto 0; box-shadow: none; }
   .phone-frame { height: auto; overflow: visible; box-shadow: none; }
+  /* A sheet on top prints alone, not over the page behind it. */
+  body:has(dialog[open] [data-print]) [data-print], body:has(dialog[open] [data-print]) [data-print] * { visibility: hidden; }
+  body:has(dialog[open] [data-print]) dialog [data-print], body:has(dialog[open] [data-print]) dialog [data-print] * { visibility: visible; }
 }

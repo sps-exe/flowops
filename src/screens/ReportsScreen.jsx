@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MessageCircle, Printer } from 'lucide-react';
 import Field, { number } from '../parts/Field.jsx';
 import SavedBill, { when } from '../parts/SavedBill.jsx';
@@ -60,12 +60,10 @@ export default function ReportsScreen() {
   const goal = Number(shop.business.goal) || 0;
   const paid = PAYMENTS.reduce((sum, p) => sum + r.paidBy[p], 0);
 
-  // An account only loads recent bills until somebody looks further back.
-  const go = (next) => {
-    setDate(next);
-    const start = periodOf(next, 'month')[0].toISOString();
-    if (start < since) setSince(start);
-  };
+  // An account only loads recent bills until somebody looks further back. A week can start in the month before.
+  const start = new Date(Math.min(periodOf(date, 'month')[0], from)).toISOString();
+  useEffect(() => { if (start < since) setSince(start); }, [start, since, setSince]);
+  const go = setDate;
   const step = (by) => go(kind === 'month' ? new Date(date.getFullYear(), date.getMonth() + by, 1, 12) : addDays(date, by * (kind === 'week' ? 7 : 1)));
 
   return (
