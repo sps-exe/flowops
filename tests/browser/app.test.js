@@ -5,125 +5,229 @@ import { extname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright-core';
 
-// Needs a build in dist and Chrome. Set BROWSER=msedge to use Edge.
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
+// Needs a build in dist and a mock-account build in dist-mock (`npm run test:browser` makes both) and Chrome.
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' };
 const OLD_PAGE = '<!doctype html><title>First version</title><script>navigator.serviceWorker.register("/sw.js")</script>';
 let site = 'new';
 let server;
+let mockServer;
 let browser;
 let url;
+let mockUrl;
 
-before(async () => {
-  server = createServer((request, response) => {
+const serve = async (root) => {
+  const made = createServer((request, response) => {
     // "No internet" for the page: the connection is dropped, like a dead server.
     if (site === 'gone') return request.socket.destroy();
     const path = new URL(request.url, 'http://x').pathname;
     const send = (type, body) => response.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' }).end(body);
     if (site === 'old' && path === '/') return send('text/html', OLD_PAGE);
     if (site === 'old' && path === '/sw.js') return send('text/javascript', readFileSync('tests/browser/first-version-sw.js'));
-    const file = join('dist', path === '/' ? 'index.html' : path);
+    const file = join(root, path === '/' ? 'index.html' : path);
     if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
     return send(TYPES[extname(file)] || 'text/plain', readFileSync(file));
   }).listen(0);
-  await new Promise((resolve) => { server.once('listening', resolve); });
+  await new Promise((resolve) => { made.once('listening', resolve); });
+  return made;
+};
+
+before(async () => {
+  server = await serve('dist');
+  mockServer = await serve('dist-mock');
   url = `http://localhost:${server.address().port}/`;
+  mockUrl = `http://localhost:${mockServer.address().port}/`;
   browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' });
 });
 after(async () => {
   await browser?.close();
-  server.closeAllConnections();
-  server.close();
+  for (const s of [server, mockServer]) {
+    s.closeAllConnections();
+    s.close();
+  }
 });
 
 const visit = async (options) => {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 850 }, reducedMotion: 'reduce', locale: 'en-IN', ...options });
+  site = 'new';
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', locale: 'en-IN', ...options });
   const page = await context.newPage();
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   return { context, page, errors };
 };
-const item = (page, name) => page.locator('.main .shelf-item', { hasText: name });
+const tap = (page, name) => page.getByRole('button', { name, exact: true }).click();
+const see = (page, text) => page.getByText(text).first().waitFor();
+const nav = (page, name) => page.getByRole('navigation').getByRole('link', { name }).click();
+// Nothing on a screen may stick out sideways.
+const fits = async (page, where) => assert.equal(await page.evaluate(() => [...document.querySelectorAll('.body, .head, main, nav, dialog[open]')]
+  .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className).join()), '', where);
 const openSample = async (page) => {
-  await page.click('text=Open the sample shop');
-  await page.waitForSelector('.shutter', { state: 'detached' });
+  await page.getByRole('button', { name: /Try a sample shop/ }).click();
+  await tap(page, 'Skip');
+  await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click();
 };
+const quick = (page, name) => page.locator('.body').getByRole('button', { name, exact: true });
 
-test('a sale is saved once, counted, and still there without internet', async () => {
-  site = 'new';
+test('sign up, setup with the ready list, tour, first bill, khata, and sign in again', async () => {
   const { context, page, errors } = await visit();
-  await page.goto(url);
-  await openSample(page);
-  await item(page, 'Tea 250 g').click();
-  await item(page, 'Tea 250 g').click();
-  await page.evaluate(() => {
-    const cash = [...document.querySelectorAll('.pad .button')].find((b) => b.textContent === 'Cash');
-    cash.click();
-    cash.click();
-  });
-  await page.waitForSelector('text=Take ₹260 in cash');
-  assert.match(await item(page, 'Tea 250 g').textContent(), /9 packets left/);
+  await page.goto(mockUrl);
+  await page.getByRole('button', { name: /Sign up/ }).click();
+  await page.getByLabel('Shop name').fill('Asha Store');
+  await page.getByLabel('Email').fill('asha@example.com');
+  await page.getByLabel('Password (6 or more)').fill('secret1');
+  await page.getByRole('button', { name: 'Create my shop account' }).click();
+  for (let i = 0; i < 3; i++) await tap(page, 'Next');
+  await page.getByRole('button', { name: /Get started/ }).click();
+  assert.equal(await page.getByLabel('Shop name').inputValue(), 'Asha Store');
+  await tap(page, 'Next');
+  await tap(page, 'Next');
+  await page.getByRole('button', { name: /Sugar/ }).click();
+  await page.getByRole('button', { name: /Atta/ }).click();
+  await fits(page, 'setup');
+  await page.getByRole('button', { name: 'Add 2 items and start' }).click();
+  await see(page, 'Search or scan');
+  await tap(page, 'Next');
+  await tap(page, 'Next');
+  await tap(page, 'Let\'s go');
 
-  await page.click('.pad >> text=See what this sale changed');
-  await page.waitForSelector('text=This is the bill you just made.');
-  await page.waitForSelector('text=Tea 250 g: 2 packets less');
+  await quick(page, 'Atta 5 kg').click();
+  await page.getByRole('button', { name: /Add customer name/ }).click();
+  await page.getByLabel(/Add customer name/).fill('Ramesh');
+  await page.getByRole('button', { name: /Khata/ }).first().click();
+  await page.getByRole('button', { name: /Make bill/ }).click();
+  await see(page, 'Bill made #1');
+  await tap(page, 'New bill');
+  await nav(page, 'Khata');
+  await page.getByRole('link', { name: /Ramesh/ }).last().click();
+  await page.getByRole('button', { name: /Receive money/ }).click();
+  await tap(page, '₹100');
+  await page.getByRole('button', { name: /Got cash/ }).click();
+  await see(page, '₹140');
 
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  site = 'gone';
-  await page.reload();
-  await page.click('.nav >> text=Totals');
-  await page.waitForSelector('text=You sold');
-  assert.equal(await page.locator('.ledger-scroll li', { hasText: '₹260' }).count(), 1);
-  await page.click('text=I spent money');
-  await page.fill('dialog input >> nth=0', '40');
-  await page.click('text=Write it down');
-  await page.waitForSelector('dialog', { state: 'detached' });
-  await page.reload();
-  await page.waitForSelector('text=−₹40');
-  await page.locator('.ledger-scroll button', { hasText: '₹260' }).click();
-  await page.click('text=Cancel this bill');
-  await page.click('dialog >> text=Yes');
-  await page.waitForSelector('text=Bill cancelled');
-  assert.equal(await page.locator('.ledger-scroll li', { hasText: '₹260' }).count(), 0);
+  await nav(page, 'Settings');
+  await tap(page, 'Log out');
+  await tap(page, 'Yes');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Email').fill('asha@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('wrong12');
+  await page.getByRole('button', { name: 'Sign in to my shop' }).click();
+  await see(page, 'The email or password is not right');
+  await page.getByLabel('Password', { exact: true }).fill('secret1');
+  await page.getByRole('button', { name: 'Sign in to my shop' }).click();
+  await see(page, 'Asha Store');
   assert.deepEqual(errors, []);
   await context.close();
 });
 
-test('a double tap in a sheet does not also press the shelf behind it', async () => {
-  site = 'new';
-  const { context, page } = await visit({ viewport: { width: 390, height: 844 } });
+test('with no database the shop still works on the phone and goes online later', async () => {
+  const { context, page, errors } = await visit();
+  await page.goto(mockUrl);
+  await page.evaluate(() => localStorage.setItem('mockDb', 'missing'));
+  await page.getByRole('button', { name: /Sign up/ }).click();
+  await page.getByLabel('Shop name').fill('Later Store');
+  await page.getByLabel('Email').fill('later@example.com');
+  await page.getByLabel('Password (6 or more)').fill('secret1');
+  await page.getByRole('button', { name: 'Create my shop account' }).click();
+  await tap(page, 'Skip');
+  await tap(page, 'Next');
+  await tap(page, 'Next');
+  await page.getByRole('button', { name: 'Start with an empty shop' }).click();
+  await see(page, 'Online save is not ready');
+  await page.evaluate(() => localStorage.removeItem('mockDb'));
+  await tap(page, 'Try online again');
+  await see(page, 'Your shop is now online too');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mockShop_u1')).business.name), 'Later Store');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('every tab of the sample shop works at 320 px and offline, in Hindi too', async () => {
+  const { context, page, errors } = await visit({ viewport: { width: 320, height: 640 } });
   await page.goto(url);
   await openSample(page);
-  await item(page, 'Sugar').click();
-  const box = await page.locator('dialog .button', { hasText: '250 g' }).boundingBox();
-  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForSelector('.pad-strip');
-  assert.match(await page.textContent('.pad-strip'), /1 item/);
+  await page.getByRole('button', { name: /All items/ }).click();
+  await quick(page, 'Tea 250 g').click();
+  await page.evaluate(() => {
+    const make = [...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Make bill'));
+    make.click();
+    make.click();
+  });
+  await see(page, 'Bill made');
+  await fits(page, 'saved bill');
+  await tap(page, 'New bill');
+  await fits(page, 'bills');
+  for (const [tab, text] of [['Khata', 'Money to collect'], ['Stock', 'Total items'], ['Hisaab', 'Net profit'], ['Settings', 'Helper lock']]) {
+    await nav(page, tab);
+    await see(page, text);
+    await fits(page, tab);
+  }
+  await page.getByRole('button', { name: 'हिंदी' }).click();
+  await see(page, 'हेल्पर लॉक');
+  await fits(page, 'Hindi settings');
+  for (const tab of ['हिसाब', 'माल', 'खाता', 'बिल']) {
+    await nav(page, tab);
+    await fits(page, `Hindi ${tab}`);
+  }
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  site = 'gone';
+  await page.reload();
+  await see(page, 'Gupta Kirana Store');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('rush mode, the helper lock and the register all work', async () => {
+  const { context, page, errors } = await visit();
+  await page.goto(url);
+  await openSample(page);
+
+  await page.getByRole('button', { name: 'Rush' }).click();
+  await page.getByRole('button', { name: 'New quick bill' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Glucose biscuit' }).click();
+  await fits(page, 'quick bill');
+  await page.getByRole('button', { name: /Take ₹10/ }).click();
+  await see(page, 'Bill done');
+  await page.getByRole('button', { name: /Exit/ }).click();
+
+  await nav(page, 'Hisaab');
+  await page.getByRole('link', { name: /Write from register/ }).click();
+  await page.getByRole('button', { name: /Expense/ }).click();
+  await page.getByLabel('How much?').fill('75');
+  await page.getByRole('button', { name: /Write it down/ }).click();
+  await see(page, '1 entries');
+
+  await nav(page, 'Settings');
+  await page.getByRole('button', { name: /Lock now/ }).click();
+  for (const n of ['1', '2', '3', '4']) await tap(page, n);
+  assert.equal(await page.getByRole('navigation').getByRole('link').count(), 3);
+  await page.goto(`${url}#reports`);
+  await page.getByRole('button', { name: /Helper mode/ }).click();
+  for (const n of ['1', '2', '3', '4']) await tap(page, n);
+  await nav(page, 'Settings');
+  assert.deepEqual(errors, []);
   await context.close();
 });
 
 test('someone who used the first version can open the new one without internet', async () => {
-  site = 'old';
   const { context, page, errors } = await visit();
+  site = 'old';
   await page.goto(url);
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   site = 'new';
   await page.reload();
-  await page.waitForSelector('text=Open the sample shop');
+  await see(page, 'Try a sample shop');
   const caches = () => page.evaluate(async () => (await window.caches.keys()).join());
   for (let i = 0; i < 100 && (await caches()).includes('flowops-cache-v2'); i++) await page.waitForTimeout(100);
   assert.match(await caches(), /^oneflow-\w+$/);
-  assert.equal(await page.locator('.update').count(), 0);
   site = 'gone';
   await page.reload();
   await openSample(page);
-  assert.ok(await item(page, 'Sugar').isVisible());
+  await see(page, 'Gupta Kirana Store');
   assert.deepEqual(errors, []);
   await context.close();
 });
 
 test('without any storage the sample still opens and says so', async () => {
-  site = 'new';
   const { context, page, errors } = await visit({ serviceWorkers: 'block' });
   await page.addInitScript(() => {
     for (const name of ['localStorage', 'indexedDB']) {
@@ -132,9 +236,10 @@ test('without any storage the sample still opens and says so', async () => {
   });
   await page.goto(url);
   await openSample(page);
-  await page.waitForSelector('text=does not let OneFlow save');
+  await nav(page, 'Settings');
+  await see(page, 'does not let OneFlow save');
   await page.goto(`${url}#khata/%`);
-  await page.waitForSelector('.book');
+  await see(page, 'Money to collect');
   assert.deepEqual(errors, []);
   await context.close();
 });

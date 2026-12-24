@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
     "test:rules": "npx firebase-tools@14 emulators:exec --only firestore --project demo-oneflow \"node --test tests/rules/*.test.js\"",
-    "test:browser": "node --test tests/browser/app.test.js"
+    "test:browser": "vite build && vite build --mode mock && node --test tests/browser/app.test.js"
   },
   "dependencies": {
     "firebase": "^12.19.0",
