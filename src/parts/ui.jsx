@@ -90,4 +90,4 @@ export function PinPad({ title, help, onPin, onClose }) {
   );
 }
 
-export const initials = (name) => (name || 'OF').split(/\s+/).map((w) => [...w][0]).join('').slice(0, 2).toUpperCase();
+export const initials = (name) => (name || 'OF').split(/\s+/).map((w) => [...w.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '').join('').slice(0, 2).toUpperCase();

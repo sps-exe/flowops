@@ -4,7 +4,7 @@ import {
 } from 'firebase/auth';
 import {
   arrayRemove, arrayUnion, clearIndexedDbPersistence, collection, doc, increment, initializeFirestore, onSnapshot, orderBy,
-  persistentLocalCache, getDocFromServer, getDocsFromServer, persistentMultipleTabManager, query, terminate, where, writeBatch,
+  persistentLocalCache, getDocFromCache, getDocFromServer, getDocsFromServer, persistentMultipleTabManager, query, terminate, where, writeBatch,
 } from 'firebase/firestore';
 import { applySteps, emptyShop, everythingAsSteps, LISTS, readBusiness, readList, ShopError } from '../utils/shop.js';
 import { firebaseConfig } from './config.js';
@@ -71,7 +71,11 @@ const within = (job, ms) => {
 };
 
 // Asks the server itself, so a database that was never set up is found out instead of waited for.
-export const probe = (uid, ms = 8000) => within(getDocFromServer(doc(db, 'stores', uid)), ms);
+// A phone that already holds this shop may open it without asking.
+export const probe = (uid, ms = 8000) => within(getDocFromServer(doc(db, 'stores', uid)), ms).catch(async (error) => {
+  const cached = await getDocFromCache(doc(db, 'stores', uid)).catch(() => null);
+  if (!cached?.exists()) throw error;
+});
 
 // Sends a shop that waited on this phone while the online copy was not ready.
 export const sendWaiting = (uid, shop) => within(write(uid, everythingAsSteps(shop)), 60000);

@@ -1,5 +1,5 @@
-import { periodOf } from './dates.js';
-import { applySteps, cancelBill, inStock, newId, report, sell, ShopError } from './shop.js';
+import { periodOf } from '../src/utils/dates.js';
+import { applySteps, cancelBill, inStock, newId, report, sell, ShopError } from '../src/utils/shop.js';
 
 // The "How it works" page runs the shop's own rules on a copy, so nothing here is acted out.
 export const sale = (shop, name, qty, payment = 'Cash', customerId = null) => {

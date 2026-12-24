@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sampleShop } from '../src/data/sampleShop.js';
 import { periodOf } from '../src/utils/dates.js';
-import { replay, sellOnPhone, setInternet, twoPhones } from '../src/utils/story.js';
+import { replay, sellOnPhone, setInternet, twoPhones } from './story.js';
 import {
   addEntry, addStock, applySteps, cancelBill, emptyShop, everythingAsSteps, inStock, isShop, readShop, removeEntry, report,
   saveCustomer, saveItem, sell, takePayment, upiArrived,

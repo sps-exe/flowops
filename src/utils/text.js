@@ -391,6 +391,8 @@ export const TEXT = {
   'err.internet': ['No internet. Connect and try again.', 'इंटरनेट नहीं है। जोड़कर फिर कोशिश करें।', 'Internet nahi hai. Jodkar phir koshish karo.'],
   'err.tries': ['Too many tries. Wait a few minutes.', 'बहुत बार कोशिश हुई। कुछ मिनट रुकें।', 'Bahut baar koshish hui. Kuch minute ruko.'],
   'err.setup': ['Accounts are not set up correctly on this website ({code}). The sample shop still works.', 'इस वेबसाइट पर अकाउंट ठीक से चालू नहीं हैं ({code})। नमूना दुकान चलती है।', 'Is website par account theek se chalu nahi hain ({code}). Sample dukaan chalti hai.'],
+  'err.disabled': ['This account has been switched off', 'यह अकाउंट बंद कर दिया गया है', 'Ye account band kar diya gaya hai'],
+  'err.noDatabase': ['The online database is not set up yet. Your shop is safe on this phone.', 'ऑनलाइन डेटाबेस अभी बना नहीं है। दुकान इस फ़ोन पर सुरक्षित है।', 'Online database abhi bana nahi hai. Dukaan is phone par safe hai.'],
   'err.unknown': ['Something went wrong: {code}', 'कुछ गड़बड़ हुई: {code}', 'Kuch gadbad hui: {code}'],
 };
 

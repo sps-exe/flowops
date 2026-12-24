@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Minus, Plus, Search, Trash2, UserPlus, X, Zap } from 'lucide-react';
 import Field, { number } from '../parts/Field.jsx';
 import SavedBill from '../parts/SavedBill.jsx';
@@ -87,6 +87,9 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
   const words = search.trim().toLowerCase();
   const found = words ? order.filter((p) => p.name.toLowerCase().includes(words) || p.barcode === search.trim()) : [];
 
+  // The thing being explained is scrolled to the top, and the note sits away from it.
+  useEffect(() => { if (tour) document.querySelector('.tour-ring')?.scrollIntoView({ block: 'start' }); }, [tour]);
+
   const nextTour = () => {
     if (tour < 3) return setTour(tour + 1);
     store.set(tourKey, 'done');
@@ -160,7 +163,7 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
         <div className="flex items-center gap-2">
           <div className="flex-1 min-w-0">
             <p className="label">{t(greeting(new Date().getHours()))}</p>
-            <h1 className="title !text-[20px] truncate">{business.name || 'OneFlow'}</h1>
+            <h1 className="title !text-[18px] line-clamp-2 break-words">{business.name || 'OneFlow'}</h1>
           </div>
           <button type="button" className="shrink-0 min-h-[44px] flex items-center gap-1 rounded-2xl bg-amber/10 border border-amber/30 px-3 text-amber-dark font-black text-[13px]" onClick={onRush}>
             <Zap size={15} fill="currentColor" />{t('pos.rush')}
@@ -223,7 +226,7 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
           <div className={tour === 2 ? 'tour-ring p-2' : ''}>
             <p className="label mb-2">{t('pos.quick')}</p>
             <div className="grid grid-cols-2 gap-2">
-              {order.slice(0, open?.kind === 'all' ? order.length : 6).map((p) => (
+              {order.slice(0, tour === 2 ? 2 : open?.kind === 'all' ? order.length : 6).map((p) => (
                 <button key={p.id} type="button" aria-label={p.name} className={`card !p-3 text-left flex flex-col active:scale-[.97] ${taken[p.id] ? '!border-navy ring-1 ring-navy' : ''}`} onClick={() => pick(p)}>
                   <b className="text-navy text-[14px] leading-tight line-clamp-2">{p.name}</b>
                   <span className={`text-[12px] font-medium ${isLow(p) ? 'text-rose-dark' : 'text-slate-500'}`}>{t('stock.remaining', { left: t.qty(inStock(p), p.unit) })}</span>
@@ -288,7 +291,7 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
       </div>
 
       {tour > 0 && products.length > 0 && (
-        <div className={`absolute inset-0 z-40 bg-navy/75 flex p-4 ${tour === 1 ? 'items-end' : tour === 2 ? 'items-start pt-24' : 'items-center'}`}>
+        <div className={`absolute inset-0 z-40 bg-navy/75 flex p-4 ${tour === 3 ? 'items-start pt-20' : 'items-end'}`}>
           <div className="w-full rounded-[28px] bg-[#102B4B] border border-white/20 p-5 text-center" role="dialog" aria-label={t(`tour.${tour}.title`)}>
             <h2 className="text-white font-black text-[20px]">{t(`tour.${tour}.title`)}</h2>
             <p className="text-blue-100 font-medium my-2">{t(`tour.${tour}.body`)}</p>

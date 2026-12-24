@@ -2,11 +2,9 @@
 
 A phone app for small Indian shops. It makes bills, shows what is running out, and remembers who bought on credit. It keeps working without internet.
 
-**Try it: https://flowops-pi.vercel.app** (press **Open the sample shop**, no account needed)
+**Try it: https://flowops-pi.vercel.app** (press **Try a sample shop**, no account needed)
 
-The **How it works** page there lets you follow one sale, cut the internet between two phones, and repeat the mistakes of the first version.
-
-![A shelf of jars that show how much stock is left, next to a bill for four items](docs/app.webp)
+![The bill screen of the sample shop](docs/app.png)
 
 *The sample shop. Its name, items and numbers are made up.*
 
@@ -16,13 +14,14 @@ In a small shop the sales, the stock and the credit book (khata) often live in a
 
 ## What it does
 
-- **Sell:** tap an item to put it on the bill, then tap how the customer paid. Loose goods can be sold by weight or by "20 rupees of sugar", and something that is not on the shelf needs only a price
-- **Shelf:** every jar is filled to the real stock level, and its label turns red when it is time to buy more
-- **Khata:** write a bill in someone's name, take part payments, and send a WhatsApp reminder. It does not accept more money than the person owes
-- **Stock:** a shopping list for each supplier, ready to send on WhatsApp. Item lists can be saved and brought in as CSV
-- **Totals:** sales, cash that should be in the box, and UPI payments to check, by day, week or month. Profit only counts items with a known buying price, and the page says how much was left out
-- Works with barcode scanners that type like a keyboard, and prints bills with the browser or on a small Bluetooth receipt printer
-- English, Hindi and Hinglish
+- **Start:** pick English, Hindi or Hinglish, sign up with the shop's name, then a short setup with a ready list of common items and a three step tour
+- **Bill:** quick items, search or barcode, loose goods by weight or rupees, customer name, UPI, Cash, Khata or Card, optional 5% GST, WhatsApp and printed receipts
+- **Rush mode:** a dark full screen for making bills fast, with a timer, today's count and running-out warnings
+- **Khata:** who owes what, part payments, WhatsApp reminders and who to ask first
+- **Stock:** total, low and finished items, fast and slow movers, types, suppliers, reorder on WhatsApp and Excel (CSV) lists
+- **Hisaab:** profit, margin, daily goal, how people paid, best sellers, summary to WhatsApp or PDF
+- **Register:** type the sales, expenses and stock you wrote in a notebook
+- **Settings:** shop profile, helper lock with your own PIN, reminders and auto Rush mode (while the app is open), backup, reset
 
 ## How it works
 
@@ -41,9 +40,8 @@ A service worker saves all files of one version together, so the app opens witho
 | Path | Purpose |
 | --- | --- |
 | `src/utils/shop.js` | The rules for bills, stock, khata and totals |
-| `src/utils/story.js` | Runs those same rules on a copy for the How it works page |
 | `src/services/` | Saving in the browser or in Firebase |
-| `src/screens/`, `src/parts/` | The pages and the drawn shelf, bill and book |
+| `src/screens/`, `src/parts/` | The screens and shared pieces |
 | `src/utils/text.js` | Every line of text in three languages |
 | `firestore.rules` | Lets only the owner read or change a shop |
 | `public/sw.js` | Offline files and updates |
@@ -81,11 +79,11 @@ On a host such as Vercel, add the same variables to the project settings and add
 ```bash
 npm run lint
 npm test
-npm run build && npm run test:browser
+npm run test:browser
 npm run test:rules
 ```
 
-`npm test` covers money, stock, khata, two offline phones, dates, CSV files and texts. `npm run test:browser` uses Chrome for a sale, working without internet, an update from the first version and a browser without storage. `npm run test:rules` checks the database rules in the Firestore emulator and needs Java 21. All of them run on every pull request.
+`npm test` covers money, stock, khata, two offline phones, dates, CSV files and texts. `npm run test:browser` uses Chrome for sign up and setup (against a pretend Firebase), billing, Rush mode, the helper lock, every screen at 320 px, working without internet, an update from the first version and a browser without storage. `npm run test:rules` checks the database rules in the Firestore emulator and needs Java 21. All of them run on every pull request.
 
 ## Who made it
 
@@ -96,5 +94,6 @@ Designed and built by [Shaurya Pratap Singh](https://github.com/sps-exe). It sta
 - A shop without an account exists only in one browser. Clearing the browser's data deletes it, so save a copy now and then.
 - Two phones that are offline at the same time can give two bills the same number. Both bills are kept.
 - The helper lock hides the totals and settings on the screen. It is not a security feature.
-- Bills do not calculate GST. Prices are taken as the final price.
+- GST is a single 5% switch added on top of the bill, not per item rates.
+- Reminders only work while the app is open. Sending them when it is closed needs a push server.
 - The Bluetooth printer needs Chrome or Edge and prints only English letters. Hindi bills can use the normal print button.
