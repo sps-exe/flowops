@@ -8,7 +8,7 @@ import {
   addEntry, addStock, applySteps, askFirst, busiestHour, cancelBill, emptyShop, readShop, report, salesByItem,
   saveCustomer, saveItem, savePrefs, saveSupplier, sell, stockFilters, takePayment, wipeSteps,
 } from '../src/utils/shop.js';
-import { LANGUAGES, TEXT } from '../src/utils/text.js';
+import { LANGUAGES, TEXT, translator } from '../src/utils/text.js';
 
 const at = '2026-12-23T06:30:00.000Z';
 const run = (shop, ...jobs) => jobs.reduce((now, job) => applySteps(now, job(now)), shop);
