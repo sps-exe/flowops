@@ -72,6 +72,14 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
     navigator.serviceWorker?.ready.then((r) => r.showNotification('OneFlow', { body: t('pos.eod'), icon: '/icon-192.png' })).catch(() => {});
   }, [dayEnding, lockKey, t]);
 
+  // The phone's back button leaves Rush mode.
+  useEffect(() => {
+    if (!rush) return undefined;
+    const leave = () => setRush(null);
+    window.addEventListener('popstate', leave);
+    return () => window.removeEventListener('popstate', leave);
+  }, [rush]);
+
   const lock = (next) => {
     store.set(lockKey, next);
     setPin(next);

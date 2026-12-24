@@ -91,8 +91,8 @@ test('sign up, setup with the ready list, tour, first bill, khata, and sign in a
   await tap(page, 'Let\'s go');
 
   await quick(page, 'Atta 5 kg').click();
-  await page.getByRole('button', { name: /Add customer name/ }).click();
-  await page.getByLabel(/Add customer name/).fill('Ramesh');
+  await page.getByRole('button', { name: /Customer name/ }).click();
+  await page.getByLabel(/Customer name/).fill('Ramesh');
   await page.getByRole('button', { name: /Khata/ }).first().click();
   await page.getByRole('button', { name: /Make bill/ }).click();
   await see(page, 'Bill made #1');
@@ -194,7 +194,7 @@ test('rush mode, the helper lock and the register all work', async () => {
   await page.getByRole('button', { name: /Expense/ }).click();
   await page.getByLabel('How much?').fill('75');
   await page.getByRole('button', { name: /Write it down/ }).click();
-  await see(page, '1 entries');
+  await see(page, '1 entry');
 
   await nav(page, 'Settings');
   await page.getByRole('button', { name: /Lock now/ }).click();

@@ -54,6 +54,8 @@ export function LanguageProvider({ children }) {
       },
       // `here` keeps the message on the open sheet, which covers the rest of the page.
       say: (message, here) => setToast({ message, here }),
+      // Something worked, so an old complaint must not stay over the buttons.
+      hush: () => setToast((old) => (old?.bad ? null : old)),
       sayError: (error) => {
         if (!(error instanceof ShopError)) console.error(error);
         setToast({ message: explain(error, t), bad: true, here: true });
@@ -85,11 +87,12 @@ export function ShopProvider({ kind, user, cloud, localKey, onCloudFail, childre
   const [online, setOnline] = useState(navigator.onLine);
   const [since, setSince] = useState(lastMonth);
   const [draft, setDraft] = useState(() => readDraft(draftKey));
-  const { t, sayError } = useLanguage();
+  const { t, sayError, hush } = useLanguage();
   const backend = useRef(null);
   const onError = useRef(sayError);
+  const quiet = useRef(hush);
 
-  useEffect(() => { onError.current = sayError; }, [sayError]);
+  useEffect(() => { onError.current = sayError; quiet.current = hush; }, [sayError, hush]);
 
   useEffect(() => {
     if (user && !localKey) {
@@ -141,6 +144,7 @@ export function ShopProvider({ kind, user, cloud, localKey, onCloudFail, childre
   const act = useCallback(async (makeSteps) => {
     try {
       await backend.current.run(makeSteps);
+      quiet.current();
       return true;
     } catch (error) {
       onError.current(error);

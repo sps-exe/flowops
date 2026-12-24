@@ -79,6 +79,7 @@ export const TEXT = {
   'setup.price': ['Price ₹', 'दाम ₹', 'Daam ₹'],
   'setup.count': ['How many', 'कितने', 'Kitne'],
   'setup.add': ['Add {n} items and start', '{n} चीज़ें जोड़कर शुरू करें', '{n} cheezein jodkar shuru karo'],
+  'setup.add.one': ['Add 1 item and start', '1 चीज़ जोड़कर शुरू करें', '1 cheez jodkar shuru karo'],
   'setup.none': ['Start with an empty shop', 'खाली दुकान से शुरू करें', 'Khaali dukaan se shuru karo'],
   'tour.1.title': ['Search or scan', 'खोजें या स्कैन करें', 'Search ya scan karo'],
   'tour.1.body': ['Type a name or scan the barcode, and the item goes on the bill.', 'नाम लिखें या बारकोड स्कैन करें, चीज़ बिल में आ जाएगी।', 'Naam likho ya barcode scan karo, item bill mein aa jayega.'],
@@ -90,9 +91,16 @@ export const TEXT = {
   'greet.morning': ['Good morning', 'सुप्रभात', 'Good morning'],
   'greet.afternoon': ['Good afternoon', 'नमस्ते', 'Good afternoon'],
   'greet.evening': ['Good evening', 'शुभ संध्या', 'Good evening'],
+  'cat.Staples': ['Staples', 'राशन', 'Ration'],
+  'cat.Oil': ['Oil', 'तेल', 'Tel'],
+  'cat.Drinks': ['Drinks', 'पीने का सामान', 'Drinks'],
+  'cat.Dairy': ['Dairy', 'दूध-डेयरी', 'Dairy'],
+  'cat.Snacks': ['Snacks', 'नाश्ता', 'Nashta'],
+  'cat.Home': ['Home', 'घर का सामान', 'Ghar ka saamaan'],
+  'cat.Spices': ['Spices', 'मसाले', 'Masale'],
   'pos.rush': ['Rush', 'भीड़', 'Rush'],
   'pos.staff': ['Helper mode. Tap to unlock.', 'हेल्पर मोड। खोलने के लिए दबाएँ।', 'Helper mode. Kholne ke liye dabao.'],
-  'pos.customer': ['Add customer name (not needed)', 'ग्राहक का नाम (ज़रूरी नहीं)', 'Customer ka naam (zaroori nahi)'],
+  'pos.customer': ['Customer name (can skip)', 'ग्राहक (छोड़ सकते हैं)', 'Customer (chhod sakte ho)'],
   'pos.search': ['Search or scan an item', 'चीज़ खोजें या स्कैन करें', 'Item khojo ya scan karo'],
   'pos.quick': ['Quick items', 'जल्दी जोड़ें', 'Jaldi jodo'],
   'pos.all': ['All items', 'सारी चीज़ें', 'Saari cheezein'],
@@ -120,6 +128,7 @@ export const TEXT = {
   'pos.moreHelp': ['Do you have more in your hand? Then we correct the count.', 'हाथ में और है? तो गिनती ठीक कर देंगे।', 'Haath mein aur hai? To ginti theek kar denge.'],
   'pos.moreYes': ['Yes, sell it', 'हाँ, बेच दें', 'Haan, bech do'],
   'pos.lowNow': ['{n} items are running out', '{n} चीज़ें ख़त्म हो रही हैं', '{n} cheezein khatam ho rahi hain'],
+  'pos.lowNow.one': ['1 item is running out', '1 चीज़ ख़त्म हो रही है', '1 cheez khatam ho rahi hai'],
   'pos.eod': ['Day is ending. Check today\'s hisaab.', 'दिन ख़त्म हो रहा है। आज का हिसाब देखें।', 'Din khatam ho raha hai. Aaj ka hisaab dekho.'],
   'pos.eodGo': ['See hisaab', 'हिसाब देखें', 'Hisaab dekho'],
   'bill.title': ['Bill', 'बिल', 'Bill'],
@@ -146,6 +155,7 @@ export const TEXT = {
   'rush.new': ['New quick bill', 'नया फटाफट बिल', 'Naya quick bill'],
   'rush.top': ['Top', 'टॉप', 'Top'],
   'rush.charge': ['Take {amount} · {n} items', '{amount} लें · {n} चीज़ें', '{amount} lo · {n} items'],
+  'rush.charge.one': ['Take {amount} · 1 item', '{amount} लें · 1 चीज़', '{amount} lo · 1 item'],
   'rush.pick': ['Tap items above', 'ऊपर चीज़ें दबाएँ', 'Upar items dabao'],
   'rush.done': ['Bill done', 'बिल हो गया', 'Bill ho gaya'],
   'rush.low': ['Running out', 'ख़त्म हो रहा', 'Khatam ho raha'],
@@ -155,6 +165,7 @@ export const TEXT = {
   'khata.title': ['Khata', 'खाता', 'Khata'],
   'khata.toCollect': ['Money to collect', 'लेना बाकी', 'Lena baaki'],
   'khata.from': ['from {n} people', '{n} लोगों से', '{n} logon se'],
+  'khata.from.one': ['from 1 person', '1 आदमी से', '1 aadmi se'],
   'khata.clear': ['Nobody owes you anything', 'किसी पर उधार नहीं', 'Kisi par udhaar nahi'],
   'khata.find': ['Search name or phone', 'नाम या फ़ोन खोजें', 'Naam ya phone khojo'],
   'khata.new': ['New person', 'नया ग्राहक', 'Naya customer'],
@@ -287,6 +298,7 @@ export const TEXT = {
   'man.saved': ['Written down', 'लिख दिया', 'Likh diya'],
   'man.total': ['Written this day', 'इस दिन लिखा', 'Is din likha'],
   'man.count': ['{n} entries', '{n} एंट्री', '{n} entries'],
+  'man.count.one': ['1 entry', '1 एंट्री', '1 entry'],
   'man.none': ['Nothing written for this day', 'इस दिन कुछ नहीं लिखा', 'Is din kuch nahi likha'],
   'man.removeAsk': ['Delete this entry?', 'यह एंट्री हटाएँ?', 'Ye entry hatayein?'],
   'set.title': ['Settings', 'सेटिंग', 'Settings'],
@@ -398,7 +410,9 @@ export const TEXT = {
 
 export function translator(language) {
   const column = LANGUAGES.findIndex(([id]) => id === language);
-  const t = (key, values = {}) => (TEXT[key]?.[column] ?? key).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+  const t = (key, values = {}) => (((Number(values.n) === 1 && TEXT[`${key}.one`]) || TEXT[key])?.[column] ?? key).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+  // The ready types are translated. A type the owner typed is shown as typed.
+  t.category = (name) => (TEXT[`cat.${name}`] ? t(`cat.${name}`) : name);
   // Units the owner typed in an older version are shown as they are.
   t.unit = (unit) => (TEXT[`unit.${unit}`] ? t(`unit.${unit}`) : unit);
   // 0.25 kg reads as 250 g, and 6 bottle as 6 bottles.

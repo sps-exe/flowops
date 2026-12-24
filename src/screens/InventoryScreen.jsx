@@ -233,7 +233,7 @@ export default function InventoryScreen() {
   return (
     <div className="screen screen-enter">
       <Head title={`📦 ${t('stock.title')}`}>
-        <button type="button" className="icon-btn" aria-label={t('stock.suppliers')} onClick={() => setOpen({ kind: 'more' })}><Truck size={20} /></button>
+        <button type="button" className="shrink-0 min-h-[44px] flex items-center gap-1.5 rounded-2xl bg-surface-100 text-navy px-3 text-[13px] font-bold active:scale-95 transition" onClick={() => setOpen({ kind: 'more' })}><Truck size={18} />{t('stock.suppliers')}</button>
         <button type="button" className="icon-btn" aria-label={t('stock.itemsOut')} onClick={() => download(`oneflow-items-${dayKey()}.csv`, itemsToCSV(shop.products))}><Download size={20} /></button>
         <button type="button" className="icon-btn !bg-navy !text-white" aria-label={t('stock.new')} onClick={() => setOpen({ kind: 'item' })}><Plus size={22} /></button>
       </Head>
@@ -259,7 +259,7 @@ export default function InventoryScreen() {
             </div>
             {categories.length > 0 && (
               <div className="flex gap-2 overflow-x-auto scroll-hidden">
-                {['', ...categories].map((c) => <button key={c} type="button" className="chip !min-h-[36px] !text-[12px]" aria-pressed={category === c} onClick={() => setCategory(c)}>{c || t('stock.anyCategory')}</button>)}
+                {['', ...categories].map((c) => <button key={c} type="button" className="chip !min-h-[36px] !text-[12px]" aria-pressed={category === c} onClick={() => setCategory(c)}>{c ? t.category(c) : t('stock.anyCategory')}</button>)}
               </div>
             )}
             {!items.length && <p className="text-center text-slate-500 py-6">{t('stock.noMatch')}</p>}
@@ -272,7 +272,7 @@ export default function InventoryScreen() {
                   <div className="flex justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="text-navy font-black text-[16px] leading-tight">{p.name}</h2>
-                      <p className="text-slate-500 text-[12px] font-medium">{[p.category, rupees(p.price), sold?.last ? t('stock.lastSold', { when: when(sold.last, language) }) : t('stock.neverSold')].filter(Boolean).join(' • ')}</p>
+                      <p className="text-slate-500 text-[12px] font-medium">{[t.category(p.category), rupees(p.price), sold?.last ? t('stock.lastSold', { when: when(sold.last, language) }) : t('stock.neverSold')].filter(Boolean).join(' • ')}</p>
                     </div>
                     <p className="shrink-0 text-right text-slate-400 text-[10px] font-bold uppercase">{t('stock.soldToday')}<b className="block text-navy text-[20px]">{sold?.today || 0}</b></p>
                   </div>

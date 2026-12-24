@@ -48,7 +48,7 @@ function QuickBill({ onClose, onCharge }) {
         {!words && (
           <div className="flex gap-2 overflow-x-auto scroll-hidden">
             {['', ...categories].map((c) => (
-              <button key={c} type="button" aria-pressed={category === c} className={`chip ${category === c ? '!bg-amber !border-amber !text-navy' : '!bg-white/10 !border-white/10 !text-white/80'}`} onClick={() => setCategory(c)}>{c || `⚡ ${t('rush.top')}`}</button>
+              <button key={c} type="button" aria-pressed={category === c} className={`chip ${category === c ? '!bg-amber !border-amber !text-navy' : '!bg-white/10 !border-white/10 !text-white/80'}`} onClick={() => setCategory(c)}>{c ? t.category(c) : `⚡ ${t('rush.top')}`}</button>
             ))}
           </div>
         )}

@@ -98,3 +98,10 @@ test('every line exists in all three languages with the same blanks', () => {
     }
   }
 });
+
+test('one of something is not called many, and ready types are translated', () => {
+  assert.equal(translator('en')('man.count', { n: 1 }), '1 entry');
+  assert.equal(translator('en')('man.count', { n: 2 }), '2 entries');
+  assert.equal(translator('hi').category('Oil'), 'तेल');
+  assert.equal(translator('hi').category('Pooja'), 'Pooja');
+});
