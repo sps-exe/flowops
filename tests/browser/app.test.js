@@ -219,8 +219,8 @@ const addItem = async (page, name, price, count) => {
   await page.getByLabel('How many you have').fill(count);
   await page.getByRole('button', { name: 'Save item' }).click();
   await nav(page, 'Bill');
-  const skip = page.getByRole('button', { name: 'Skip', exact: true });
-  if (await skip.count()) await skip.click();
+  // The tour opens a moment after the first item appears.
+  await page.getByRole('button', { name: 'Skip', exact: true }).click({ timeout: 3000 }).catch(() => {});
 };
 
 test('Back closes sign up, a setup step and a sheet; GST counts on a phone shop, in Rush too', async () => {
