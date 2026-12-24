@@ -232,8 +232,10 @@ export default function InventoryScreen() {
 
   return (
     <div className="screen screen-enter">
-      <Head title={`📦 ${t('stock.title')}`}>
-        <button type="button" className="shrink-0 min-h-[44px] flex items-center gap-1.5 rounded-2xl bg-surface-100 text-navy px-3 text-[13px] font-bold active:scale-95 transition" onClick={() => setOpen({ kind: 'more' })}><Truck size={18} />{t('stock.suppliers')}</button>
+      <Head
+        title={`📦 ${t('stock.title')}`}
+        extra={<button type="button" className="btn btn-quiet mt-3 !min-h-[44px] !text-[14px]" onClick={() => setOpen({ kind: 'more' })}><Truck size={18} />{t('stock.suppliers')}</button>}
+      >
         <button type="button" className="icon-btn" aria-label={t('stock.itemsOut')} onClick={() => download(`oneflow-items-${dayKey()}.csv`, itemsToCSV(shop.products))}><Download size={20} /></button>
         <button type="button" className="icon-btn !bg-navy !text-white" aria-label={t('stock.new')} onClick={() => setOpen({ kind: 'item' })}><Plus size={22} /></button>
       </Head>
