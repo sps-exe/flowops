@@ -6,7 +6,8 @@ import { store } from '../services/store.js';
 import { explain } from '../utils/errors.js';
 import { ShopError } from '../utils/shop.js';
 
-function Input({ icon: Icon, label, ...input }) {
+function Input({ icon, label, ...input }) {
+  const Icon = icon;
   return (
     <label className="field">
       <span>{label}</span>

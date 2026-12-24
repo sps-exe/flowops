@@ -74,7 +74,8 @@ export function LanguageProvider({ children }) {
 }
 
 // kind: 'sample' or 'phone' (kept in this browser) or 'account' (Firestore, also works offline)
-export function ShopProvider({ kind, user, cloud, children, waiting }) {
+// `localKey`: the account's shop while its online copy is not ready.
+export function ShopProvider({ kind, user, cloud, localKey, onCloudFail, children, waiting }) {
   const key = user ? user.uid : kind;
   const draftKey = `oneflow_bill_${key}`;
   const [shop, setShop] = useState(null);
@@ -91,16 +92,20 @@ export function ShopProvider({ kind, user, cloud, children, waiting }) {
   useEffect(() => { onError.current = sayError; }, [sayError]);
 
   useEffect(() => {
-    if (user) {
+    if (user && !localKey) {
       let opened = false;
       backend.current = cloud.openCloudShop(user.uid, since, {
         onChange: (next, pending) => { opened = true; setShop(next); setUnsent(pending); },
         // Before the shop is open there is nothing to show the message on.
-        onError: (error) => (opened ? onError.current(error) : setProblem(error)),
+        onError: (error) => {
+          if (opened) return onError.current(error);
+          // The online copy stopped answering. The app checks it again and uses the phone meanwhile.
+          return onCloudFail ? onCloudFail(error) : setProblem(error);
+        },
       });
     } else {
       const first = kind === 'sample' ? sampleShop : emptyShop;
-      backend.current = openLocalShop(kind, first, setShop);
+      backend.current = openLocalShop(localKey || kind, first, setShop);
       backend.current.ready.catch((error) => {
         console.error(error);
         if (kind !== 'sample') return setProblem(error);
@@ -109,7 +114,7 @@ export function ShopProvider({ kind, user, cloud, children, waiting }) {
       });
     }
     return () => backend.current.close();
-  }, [kind, user, cloud, since]);
+  }, [kind, user, cloud, since, localKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     store.set(draftKey, JSON.stringify(draft));
@@ -158,12 +163,12 @@ export function ShopProvider({ kind, user, cloud, children, waiting }) {
   if (!shop) return problem ? <Problem error={problem} title="problem.shop" t={t} /> : waiting;
 
   const value = {
-    kind, shop, act, user, cloud, since, setSince,
+    kind, shop, act, user, cloud, since, setSince, localKey,
     draft, putLine, setQty,
     clearDraft: () => setDraft(emptyDraft()),
     draftTotal: billTotal(draft.lines),
     taken: Object.fromEntries(draft.lines.filter((l) => l.id).map((l) => [l.id, l.qty])),
-    status: forgetful ? 'memory' : kind !== 'account' ? 'phone' : !online ? 'offline' : unsent ? 'sending' : 'online',
+    status: forgetful ? 'memory' : localKey ? 'waiting' : kind !== 'account' ? 'phone' : !online ? 'offline' : unsent ? 'sending' : 'online',
   };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

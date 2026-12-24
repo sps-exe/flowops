@@ -1,135 +1,145 @@
 import { useState } from 'react';
-import { ArrowLeft, MessageCircle, Phone, Search } from 'lucide-react';
+import { MessageCircle, Phone, Search, UserPlus } from 'lucide-react';
 import Field, { number } from '../parts/Field.jsx';
-import { when } from '../parts/BillPad.jsx';
 import { PersonForm } from '../parts/PersonForm.jsx';
 import Sheet from '../parts/Sheet.jsx';
+import SavedBill, { when } from '../parts/SavedBill.jsx';
+import { Head, initials } from '../parts/ui.jsx';
 import { useLanguage, useShop } from '../store/AppContext.jsx';
 import { readNumber, rupees, sum } from '../utils/money.js';
-import { newId, phoneDigits, takePayment } from '../utils/shop.js';
+import { askFirst, newId, ShopError, takePayment } from '../utils/shop.js';
 import { openWhatsApp } from '../utils/whatsapp.js';
 
-function TakeMoney({ person, onClose }) {
+function Receive({ person, onClose }) {
   const { act } = useShop();
-  const { t, say } = useLanguage();
+  const { t, say, sayError } = useLanguage();
+  const [value, setValue] = useState('');
+  // One id for this sheet, so a double tap takes the money once.
   const [id] = useState(newId);
-  const [amount, setAmount] = useState('');
-
-  const save = async (method) => {
-    const paid = readNumber(amount);
-    const saved = await act((shop) => takePayment(shop, { id, customerId: person.id, amount: paid, method, at: new Date().toISOString() }));
-    if (!saved) return;
-    say(t('khata.got', { amount: rupees(paid), name: person.name }));
-    onClose();
+  const take = async (method) => {
+    const amount = readNumber(value);
+    if (!amount) return sayError(new ShopError('err.amount'));
+    if (await act((shop) => takePayment(shop, { id, customerId: person.id, amount, method, at: new Date().toISOString() }))) {
+      say(t('khata.got', { amount: rupees(amount), name: person.name }));
+      onClose();
+    }
+    return null;
   };
-
   return (
     <Sheet title={t('khata.takeFrom', { name: person.name })} onClose={onClose}>
-      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); save('Cash'); }}>
-        <Field label={t('day.amount')} prefix="₹" value={amount} onChange={(e) => setAmount(e.target.value)} {...number} autoFocus />
-        <button type="button" className="button button-quiet" onClick={() => setAmount(String(person.due))}>{t('khata.all', { amount: rupees(person.due) })}</button>
-        <div className="grid grid-cols-2 gap-3">
-          <button type="submit" className="button">{t('khata.gotCash')}</button>
-          <button type="button" className="button" onClick={() => save('UPI')}>{t('khata.gotUpi')}</button>
+      <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); take('Cash'); }}>
+        <Field label={t('man.amount')} prefix="₹" value={value} onChange={(e) => setValue(e.target.value)} {...number} autoFocus />
+        <div className="grid grid-cols-3 gap-2">
+          {[100, 200, 500].map((n) => <button key={n} type="button" className="btn btn-quiet" onClick={() => setValue(String(n))}>₹{n}</button>)}
         </div>
+        <button type="button" className="btn btn-quiet" onClick={() => setValue(String(person.due))}>{t('khata.full', { amount: rupees(person.due) })}</button>
+        <button type="submit" className="btn btn-green">💵 {t('khata.gotCash')}</button>
+        <button type="button" className="btn" onClick={() => take('UPI')}>📱 {t('khata.gotUpi')}</button>
       </form>
     </Sheet>
   );
 }
 
-function Page({ person }) {
+function Person({ person, onOpen }) {
   const { shop } = useShop();
   const { t, language } = useLanguage();
-  const [open, setOpen] = useState(null);
-  const { due, phone, name } = person;
-  // Older versions kept the newest line first and only a date, newer ones add at the end with a time.
-  const lines = [...person.transactions.filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)), ...person.transactions.filter((x) => !x.at)];
+  const [all, setAll] = useState(false);
+  const history = [...person.transactions].reverse();
+  const balance = person.due > 0 ? t('khata.owes') : person.due < 0 ? t('khata.extra') : t('khata.settled');
+  const remind = () => openWhatsApp(t('khata.reminder', { name: person.name, shop: shop.business.name, amount: rupees(person.due) }), person.phone);
 
   return (
-    <div className="page" key={person.id}>
-      <a className="page-back" href="#khata"><ArrowLeft aria-hidden="true" />{t('khata.back')}</a>
-      <h2 className="page-name">{name}</h2>
-      <p className="page-due">{t(due > 0 ? 'khata.owes' : due < 0 ? 'khata.paidExtra' : 'khata.settled')} {due !== 0 && <b>{rupees(Math.abs(due))}</b>}</p>
-      {due > 0 && (
-        <div className="grid gap-3 mb-3">
-          <button type="button" className="button" onClick={() => setOpen('take')}>{t('khata.take')}</button>
-          <button type="button" className="button button-quiet" onClick={() => openWhatsApp(t('khata.reminder', { name, shop: shop.business.name, amount: rupees(due) }), phone)}>
-            <MessageCircle />{t('khata.remind')}
-          </button>
+    <div className="screen screen-enter">
+      <Head title={person.name} sub={person.phone} back="#khata" />
+      <div className="body">
+        <div className="card text-center">
+          <p className="label">{balance}</p>
+          <p className={`font-black text-[40px] ${person.due > 0 ? 'text-rose-dark' : 'text-emerald-dark'}`}>{rupees(Math.abs(person.due))}</p>
         </div>
-      )}
-      {phoneDigits(phone) && <a className="button button-quiet mb-3" href={`tel:+${phoneDigits(phone)}`}><Phone />{t('khata.call')} {phone}</a>}
-      <ul className="ledger">
-        {lines.map((x, i) => (
-          <li key={x.id || i}>
-            <span>{x.type === 'payment' ? t('khata.gave') : x.number ? t('khata.took', { n: x.number }) : x.note}<small>{x.at ? when(x.at, language) : x.date}</small></span>
-            <b className={x.type === 'payment' ? 'gave' : ''}>{x.type === 'payment' ? '−' : '+'}{rupees(x.amount)}</b>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="text-button mt-2" onClick={() => setOpen('edit')}>{t('khata.edit')}</button>
-      {open === 'take' && <TakeMoney person={person} onClose={() => setOpen(null)} />}
-      {open === 'edit' && (
-        <Sheet title={t('khata.edit')} onClose={() => setOpen(null)}>
-          <PersonForm person={person} onSaved={() => setOpen(null)} onCancel={() => setOpen(null)} />
-        </Sheet>
-      )}
+        {person.due > 0 && <button type="button" className="btn btn-green min-h-[58px]" onClick={() => onOpen({ kind: 'take', person })}>💰 {t('khata.take')}</button>}
+        {person.due > 0 && <button type="button" className="btn btn-quiet" onClick={remind}><MessageCircle size={18} />{t('khata.remind')}</button>}
+        {person.phone && <a className="btn btn-quiet" href={`tel:${person.phone}`}><Phone size={18} />{t('khata.call')}</a>}
+        <button type="button" className="btn btn-quiet" onClick={() => onOpen({ kind: 'edit', person })}>✏️ {t('khata.edit')}</button>
+        {history.length > 0 && (
+          <div>
+            <p className="label mb-2">{t('khata.history')}</p>
+            {history.slice(0, all ? history.length : 5).map((entry) => {
+              const took = entry.type === 'credit';
+              const bill = took && shop.bills.some((b) => b.id === entry.id);
+              const Row = bill ? 'button' : 'div';
+              return (
+                <Row key={entry.id} type={bill ? 'button' : undefined} className="card !py-3 mb-2 w-full flex justify-between text-left" onClick={bill ? () => onOpen({ kind: 'bill', id: entry.id }) : undefined}>
+                  <span><b className="block text-navy">{took ? t('khata.took', { n: entry.number }) : t('khata.gave')}</b><span className="text-slate-500 text-[12px]">{when(entry.at, language)}</span></span>
+                  <b className={took ? 'text-rose-dark' : 'text-emerald-dark'}>{took ? '+' : '−'}{rupees(entry.amount)}</b>
+                </Row>
+              );
+            })}
+            {history.length > 5 && !all && <button type="button" className="btn btn-quiet" onClick={() => setAll(true)}>{t('khata.all')}</button>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
 export default function KhataScreen({ id }) {
   const { shop } = useShop();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [search, setSearch] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState(null);
   const person = shop.customers.find((c) => c.id === id);
+  const close = () => setOpen(null);
+
   const owing = shop.customers.filter((c) => c.due > 0);
   const words = search.trim().toLowerCase();
-  const people = shop.customers
-    .filter((c) => c.name.toLowerCase().includes(words) || c.phone.includes(words))
+  const list = shop.customers
+    .filter((c) => !words || c.name.toLowerCase().includes(words) || c.phone.includes(words))
     .sort((a, b) => b.due - a.due || a.name.localeCompare(b.name));
+  const first = askFirst(shop);
+
+  const sheets = (
+    <>
+      {open?.kind === 'take' && <Receive person={open.person} onClose={close} />}
+      {open?.kind === 'new' && <Sheet title={t('khata.new')} onClose={close}><PersonForm onSaved={close} onCancel={close} /></Sheet>}
+      {open?.kind === 'edit' && <Sheet title={t('khata.edit')} onClose={close}><PersonForm person={open.person} onSaved={close} onCancel={close} /></Sheet>}
+      {open?.kind === 'bill' && <Sheet title={t('bill.title')} onClose={close}><SavedBill id={open.id} onClose={close} /></Sheet>}
+    </>
+  );
+  if (person) return <><Person person={person} onOpen={setOpen} />{sheets}</>;
 
   return (
-    <div className={person ? 'book book-open' : 'book'}>
-      <header className="book-cover">
-        <p className="book-label">
-          {owing.length ? (
-            <>
-              <span>{t('khata.toCollect')}</span>
-              <b>{rupees(sum(owing.map((c) => c.due)))}</b>
-              <span>{owing.length === 1 ? t('khata.fromOne') : t('khata.from', { n: owing.length })}</span>
-            </>
-          ) : <span>{t('khata.clear')}</span>}
-        </p>
-      </header>
-      <section className="page page-names">
-        <div className="tools">
-          <label className="search">
-            <Search aria-hidden="true" />
-            <span className="sr-only">{t('khata.find')}</span>
-            <input type="search" placeholder={t('khata.find')} value={search} onChange={(e) => setSearch(e.target.value)} maxLength={60} />
-          </label>
-          <button type="button" className="button" onClick={() => setAdding(true)}>{t('khata.new')}</button>
+    <div className="screen screen-enter">
+      <Head title={`📘 ${t('khata.title')}`}>
+        <button type="button" className="shrink-0 min-h-[44px] flex items-center gap-1.5 rounded-2xl bg-navy text-white px-3 text-[13px] font-bold" onClick={() => setOpen({ kind: 'new' })}><UserPlus size={16} />{t('khata.new')}</button>
+      </Head>
+      <div className="body">
+        <div className="rounded-[24px] bg-navy text-white p-5">
+          <p className="text-blue-100 text-xs font-black uppercase tracking-widest">{t('khata.toCollect')}</p>
+          <p className="font-black text-[36px]">{rupees(sum(owing.map((c) => c.due)))}</p>
+          <p className="text-blue-100 text-[13px]">{owing.length ? t('khata.from', { n: owing.length }) : t('khata.clear')}</p>
         </div>
-        {!people.length && <p className="page-empty">{t(shop.customers.length ? 'khata.none' : 'khata.empty')}</p>}
-        <ul className="ledger">
-          {people.map((c) => (
-            <li key={c.id}>
-              <a href={`#khata/${encodeURIComponent(c.id)}`} aria-current={c.id === id ? 'page' : undefined}>
-                <span>{c.name}</span>
-                <b className={c.due > 0 ? '' : 'gave'}>{c.due ? rupees(c.due) : t('khata.settled')}</b>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {person ? <Page key={person.id} person={person} /> : <div className="page page-blank"><p className="page-empty">{t('khata.pick')}</p></div>}
-      {adding && (
-        <Sheet title={t('khata.new')} onClose={() => setAdding(false)}>
-          <PersonForm onSaved={(newOne) => { setAdding(false); setSearch(''); window.location.hash = `khata/${newOne}`; }} onCancel={() => setAdding(false)} />
-        </Sheet>
-      )}
+        {first && (
+          <a href={`#khata/${encodeURIComponent(first.id)}`} className="block rounded-2xl bg-amber/10 border border-amber/40 px-4 py-3 text-navy">
+            <b className="block">💡 {t('khata.first', { name: first.name, amount: rupees(first.due) })}</b>
+            {first.since && <span className="text-[13px] text-slate-600">{t('khata.since', { date: when(first.since, language, { day: 'numeric', month: 'short' }) })}</span>}
+          </a>
+        )}
+        {shop.customers.length > 0 && (
+          <div className="field-box !bg-white"><Search size={18} className="text-slate-400" /><input type="search" aria-label={t('khata.find')} placeholder={t('khata.find')} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        )}
+        {!list.length && <p className="card text-center text-slate-500 font-medium">{t(shop.customers.length ? 'khata.none' : 'khata.empty')}</p>}
+        {list.map((c) => (
+          <div key={c.id} className="card !p-3 flex items-center gap-3">
+            <a href={`#khata/${encodeURIComponent(c.id)}`} className="flex-1 min-w-0 flex items-center gap-3 min-h-[48px]">
+              <span className="w-11 h-11 shrink-0 rounded-2xl bg-surface-100 text-navy font-black flex items-center justify-center">{initials(c.name)}</span>
+              <span className="flex-1 min-w-0"><b className="block text-navy truncate">{c.name}</b><span className="text-slate-500 text-[12px]">{c.phone}</span></span>
+              <b className={c.due > 0 ? 'text-rose-dark' : 'text-emerald-dark'}>{c.due ? rupees(c.due) : `✓ ${t('khata.settled')}`}</b>
+            </a>
+            {c.phone && <a className="icon-btn" href={`tel:${c.phone}`} aria-label={`${t('khata.call')} ${c.name}`}><Phone size={18} /></a>}
+          </div>
+        ))}
+      </div>
+      {sheets}
     </div>
   );
 }

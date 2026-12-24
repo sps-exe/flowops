@@ -1,0 +1,170 @@
+import { useEffect, useState } from 'react';
+import { Check, Minus, Plus, Search, X, Zap } from 'lucide-react';
+import { useLanguage, useShop } from '../store/AppContext.jsx';
+import { when } from '../parts/SavedBill.jsx';
+import { dayKey } from '../utils/dates.js';
+import { buzz } from '../utils/haptics.js';
+import { rupees, sum } from '../utils/money.js';
+import { inStock, isLow, newId, salesByItem, sell } from '../utils/shop.js';
+
+const DARK = { background: '#0B1C2E' };
+
+function QuickBill({ onClose, onCharge }) {
+  const { shop } = useShop();
+  const { t } = useLanguage();
+  const [cart, setCart] = useState({});
+  const [payment, setPayment] = useState('Cash');
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  // One bill id, so a double tap on the charge button saves one bill.
+  const [id] = useState(newId);
+
+  const stats = salesByItem(shop);
+  const available = shop.products.filter((p) => inStock(p) > 0);
+  const top = [...available].sort((a, b) => (stats[b.id]?.week || 0) - (stats[a.id]?.week || 0)).slice(0, 6);
+  const categories = [...new Set(shop.products.map((p) => p.category).filter(Boolean))].sort();
+  const words = search.trim().toLowerCase();
+  const shown = words ? available.filter((p) => p.name.toLowerCase().includes(words)) : category ? available.filter((p) => p.category === category) : top;
+
+  const lines = shop.products.filter((p) => cart[p.id]).map((p) => ({ id: p.id, name: p.name, unit: p.unit, price: p.price, qty: cart[p.id] }));
+  const total = sum(lines.map((l) => l.price * l.qty));
+  const count = lines.length ? sum(lines.map((l) => l.qty)) : 0;
+  const change = (p, by) => {
+    buzz();
+    setCart((old) => ({ ...old, [p.id]: Math.max(0, Math.min(inStock(p), (old[p.id] || 0) + by)) }));
+  };
+
+  return (
+    <div className="absolute inset-0 z-50 flex flex-col" style={DARK} role="dialog" aria-label={t('rush.new')}>
+      <div className="flex items-center justify-between px-5 pb-2" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
+        <h2 className="text-white font-black text-[20px]">{t('rush.new')}</h2>
+        <button type="button" className="icon-btn !bg-white/10 !text-white" aria-label={t('go.close')} onClick={onClose}><X size={20} /></button>
+      </div>
+      <div className="px-5 pb-2 space-y-2">
+        <div className="flex items-center gap-2 rounded-2xl bg-white/10 px-3">
+          <Search size={16} className="text-white/60" />
+          <input type="search" className="flex-1 min-w-0 min-h-[46px] bg-transparent text-white outline-none placeholder-white/50" aria-label={t('pos.search')} placeholder={t('pos.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        {!words && (
+          <div className="flex gap-2 overflow-x-auto scroll-hidden">
+            {['', ...categories].map((c) => (
+              <button key={c} type="button" aria-pressed={category === c} className={`chip ${category === c ? '!bg-amber !border-amber !text-navy' : '!bg-white/10 !border-white/10 !text-white/80'}`} onClick={() => setCategory(c)}>{c || `⚡ ${t('rush.top')}`}</button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="flex-1 min-h-0 overflow-y-auto scroll-hidden px-5 pb-3">
+        <div className="grid grid-cols-2 gap-2.5">
+          {shown.map((p) => (
+            <button key={p.id} type="button" aria-label={p.name} className={`relative rounded-[20px] p-3 text-left border ${cart[p.id] ? 'bg-amber/20 border-amber' : 'bg-white/10 border-white/10'}`} onClick={() => change(p, 1)}>
+              {cart[p.id] > 0 && <span className="absolute -top-1 -right-1 min-w-[24px] h-6 px-1 rounded-full bg-amber text-navy text-[12px] font-black flex items-center justify-center">{cart[p.id]}</span>}
+              <span className="block text-white font-bold text-[14px] leading-tight line-clamp-2">{p.name}</span>
+              <span className="block text-white/60 text-[11px]">{t('stock.remaining', { left: t.qty(inStock(p), p.unit) })}</span>
+              <span className="block text-amber font-black text-[16px] mt-1">{rupees(p.price)}</span>
+            </button>
+          ))}
+        </div>
+        {lines.length > 0 && (
+          <div className="mt-4 space-y-2">
+            {lines.map((l) => {
+              const p = shop.products.find((x) => x.id === l.id);
+              return (
+                <div key={l.id} className="rounded-2xl bg-white/10 px-3 py-2 flex items-center gap-2">
+                  <span className="flex-1 min-w-0"><b className="block text-white text-[14px] truncate">{l.name}</b><b className="text-amber text-[13px]">{rupees(l.price * l.qty)}</b></span>
+                  <button type="button" className="icon-btn !bg-white/10 !text-white" aria-label={t('go.less', l)} onClick={() => change(p, -1)}><Minus size={16} /></button>
+                  <b className="text-white w-7 text-center">{l.qty}</b>
+                  <button type="button" className="icon-btn !bg-amber !text-navy" aria-label={t('go.more', l)} onClick={() => change(p, 1)}><Plus size={16} /></button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <div className="px-5 pt-3 border-t border-white/10 space-y-2" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+        <div className="flex gap-2">
+          {['Cash', 'UPI'].map((p) => (
+            <button key={p} type="button" aria-pressed={payment === p} className={`flex-1 min-h-[46px] rounded-2xl font-bold ${payment === p ? 'bg-amber text-navy' : 'bg-white/10 text-white/70'}`} onClick={() => setPayment(p)}>{p === 'Cash' ? '💵' : '📱'} {t(`pay.${p}`)}</button>
+          ))}
+        </div>
+        <button type="button" className="btn btn-amber min-h-[58px]" disabled={!lines.length} onClick={() => onCharge({ id, lines, payment, total })}>
+          {lines.length ? <><Check size={20} />{t('rush.charge', { amount: rupees(total), n: count })}</> : t('rush.pick')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function RushModeScreen({ start, onExit }) {
+  const { shop, act } = useShop();
+  const { t, language } = useLanguage();
+  const [now, setNow] = useState(() => Date.now());
+  const [billing, setBilling] = useState(false);
+  const [flash, setFlash] = useState(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    if (!flash) return undefined;
+    const timer = setTimeout(() => setFlash(null), 2500);
+    return () => clearTimeout(timer);
+  }, [flash]);
+
+  const charge = async ({ id, lines, payment, total }) => {
+    if (!await act((latest) => sell(latest, { id, lines, payment, at: new Date().toISOString() }))) return;
+    buzz(40);
+    setBilling(false);
+    // The count before this sale, minus what was just sold.
+    const critical = shop.products.map((p) => ({ p, left: inStock(p) - (lines.find((l) => l.id === p.id)?.qty || 0), sold: lines.some((l) => l.id === p.id) })).find((x) => x.sold && x.left <= 2);
+    setFlash({ total, critical: critical && t('rush.left', { name: critical.p.name, left: t.qty(critical.left, critical.p.unit) }) });
+  };
+
+  const secs = Math.max(0, Math.floor((now - start) / 1000));
+  const today = shop.bills.filter((b) => dayKey(b.createdAt) === dayKey());
+  const since = sum(shop.bills.filter((b) => Date.parse(b.createdAt) >= start).map((b) => b.total));
+  const recent = [...today].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
+  const low = shop.products.filter(isLow).slice(0, 4);
+
+  return (
+    <div className="absolute inset-0 z-40 flex flex-col screen-enter" style={DARK}>
+      <header className="flex items-center justify-between px-5 pb-3" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
+        <div>
+          <p className="text-amber text-xs font-black uppercase tracking-widest flex items-center gap-1"><Zap size={14} fill="currentColor" />{t('rush.title')}</p>
+          <p className="text-white font-black text-[26px]" role="timer">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</p>
+        </div>
+        <button type="button" className="min-h-[44px] rounded-2xl bg-white/10 px-4 text-white font-bold" onClick={onExit}>✕ {t('rush.exit')}</button>
+      </header>
+      <div className="flex-1 min-h-0 overflow-y-auto scroll-hidden px-5 pb-6 space-y-4">
+        <div className="grid grid-cols-2 gap-3 text-center">
+          <div className="rounded-3xl bg-white/10 p-3"><p className="text-white font-black text-[26px]">{today.length}</p><p className="text-white/60 text-xs font-bold">{t('rush.bills')}</p></div>
+          <div className="rounded-3xl bg-white/10 p-3"><p className="text-emerald-light font-black text-[26px]">{rupees(since)}</p><p className="text-white/60 text-xs font-bold">{t('rush.since')}</p></div>
+        </div>
+        <button type="button" className="btn btn-amber min-h-[120px] !text-[24px] !rounded-[32px]" onClick={() => setBilling(true)}><Plus size={30} />{t('rush.new')}</button>
+        {low.length > 0 && (
+          <div>
+            <p className="text-white/60 text-xs font-black uppercase tracking-widest mb-2">{t('rush.low')}</p>
+            <div className="flex flex-wrap gap-2">{low.map((p) => <span key={p.id} className="rounded-full bg-rose/20 border border-rose/40 px-3 py-1.5 text-white text-[13px] font-bold">{p.name}: {t.qty(inStock(p), p.unit)}</span>)}</div>
+          </div>
+        )}
+        {recent.length > 0 && (
+          <div>
+            <p className="text-white/60 text-xs font-black uppercase tracking-widest mb-2">{t('rush.recent')}</p>
+            {recent.map((b) => (
+              <p key={b.id} className="flex justify-between rounded-2xl bg-white/5 px-4 py-2.5 mb-1.5 text-white text-[14px]"><span>#{b.number} · {when(b.createdAt, language, { hour: 'numeric', minute: '2-digit' })} · {t(`pay.${b.payment}`)}</span><b>{rupees(b.total)}</b></p>
+            ))}
+          </div>
+        )}
+      </div>
+      {billing && <QuickBill onClose={() => setBilling(false)} onCharge={charge} />}
+      {flash && (
+        <button type="button" className="absolute inset-0 z-[55] bg-emerald-dark flex flex-col items-center justify-center text-white p-6 text-center" onClick={() => setFlash(null)}>
+          <span className="success-anim w-20 h-20 rounded-full bg-white/20 flex items-center justify-center mb-4"><Check size={44} /></span>
+          <span className="font-black text-[36px]">{rupees(flash.total)}</span>
+          <span className="font-bold">{t('rush.done')}</span>
+          {flash.critical && <span role="alert" className="mt-5 rounded-2xl bg-rose px-4 py-3 font-black">⚠️ {flash.critical}</span>}
+        </button>
+      )}
+    </div>
+  );
+}

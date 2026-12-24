@@ -13,9 +13,6 @@
     "test:browser": "node --test tests/browser/app.test.js"
   },
   "dependencies": {
-    "@fontsource/hind": "^5.3.1",
-    "@fontsource/kalam": "^5.3.1",
-    "@fontsource/yatra-one": "^5.3.1",
     "firebase": "^12.19.0",
     "lucide-react": "^1.8.0",
     "react": "^19.2.4",
