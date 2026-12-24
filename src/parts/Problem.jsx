@@ -11,12 +11,12 @@ const leave = () => {
 export default function Problem({ error, title = 'problem.title', t = translator(store.get('flowops_lang') || 'en') }) {
   return (
     <main className="problem">
-      <div className="sheet-paper" role="alert">
+      <div className="card grid gap-3" role="alert">
         <h1>{t(title)}</h1>
         <p>{explain(error, t)}</p>
         <p>{t('problem.safe')}</p>
-        <button type="button" className="button" onClick={() => window.location.reload()}>{t('problem.again')}</button>
-        <button type="button" className="button button-quiet" onClick={leave}>{t('problem.back')}</button>
+        <button type="button" className="btn" onClick={() => window.location.reload()}>{t('problem.again')}</button>
+        <button type="button" className="btn btn-quiet" onClick={leave}>{t('problem.back')}</button>
       </div>
     </main>
   );

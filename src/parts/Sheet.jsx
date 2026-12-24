@@ -41,7 +41,7 @@ export default function Sheet({ title, onClose, children, plain }) {
       <div className="sheet-inside">
         <div className="sheet-top">
           <h2>{title}</h2>
-          <button type="button" className="icon-button" onClick={onClose} aria-label={t('go.close')}><X /></button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('go.close')}><X /></button>
         </div>
         {children}
       </div>
@@ -55,8 +55,8 @@ export function Ask({ question, onYes, onClose, children }) {
     <Sheet title={question} onClose={onClose}>
       {children}
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" className="button button-quiet" onClick={onClose}>{t('go.cancel')}</button>
-        <button type="button" className="button button-red" onClick={onYes}>{t('go.yes')}</button>
+        <button type="button" className="btn btn-quiet" onClick={onClose}>{t('go.cancel')}</button>
+        <button type="button" className="btn btn-red" onClick={onYes}>{t('go.yes')}</button>
       </div>
     </Sheet>
   );
