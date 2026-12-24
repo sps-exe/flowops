@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, Globe, Info, Shield, Wifi } from 'lucide-react';
+import { Bell, Globe, Info, Lock, Pencil, Shield, Wifi } from 'lucide-react';
 import Field from '../parts/Field.jsx';
 import Sheet, { Ask } from '../parts/Sheet.jsx';
 import { when } from '../parts/SavedBill.jsx';
@@ -177,14 +177,14 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
             </div>
           </div>
           {[['set.type', business.type || t('set.kirana')], ['set.place', business.location], ['set.phone', business.phone], ['set.gst', business.gst]].map(([label, value]) => (
-            <p key={label} className="flex justify-between gap-3 text-[13px] border-b border-surface-100 pb-1.5"><span className="text-slate-500 font-semibold">{t(label)}</span><b className="text-navy text-right break-all">{value || t('set.notSet')}</b></p>
+            <p key={label} className="flex justify-between gap-3 text-[13px] border-b border-surface-100 pb-1.5"><span className="text-slate-500 font-semibold">{t(label)}</span><b className="text-navy text-right">{value || t('set.notSet')}</b></p>
           ))}
-          <button type="button" className="btn btn-quiet" onClick={() => setOpen({ kind: 'profile' })}>✏️ {t('set.edit')}</button>
+          <button type="button" className="btn btn-quiet" onClick={() => setOpen({ kind: 'profile' })}><Pencil size={18} />{t('set.edit')}</button>
         </Card>
 
         <Card icon={Shield} title={t('set.access')}>
           <p className="text-slate-500 text-[13px]">{t('set.accessNote')}</p>
-          <button type="button" className="btn btn-quiet !text-rose-dark" onClick={() => setOpen({ kind: 'lock' })}>🔒 {t('set.lock')}</button>
+          <button type="button" className="btn btn-quiet !text-rose-dark" onClick={() => setOpen({ kind: 'lock' })}><Lock size={18} />{t('set.lock')}</button>
         </Card>
 
         <Card icon={Bell} title={t('set.alerts')}>
@@ -209,7 +209,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
         </Card>
 
         <Card title={`👤 ${t('set.account')}`}>
-          {user && <p className="text-slate-500 text-[13px] break-all">{user.email}</p>}
+          {user && <p className="text-slate-500 text-[13px]">{user.email}</p>}
           {oldRecords && <><p className="text-[13px] text-navy">{t('set.old')}</p><button type="button" className="btn btn-quiet" onClick={saveOldRecords}>{t('set.oldSave')}</button></>}
           {kind === 'phone' && hasAccounts && <button type="button" className="btn" onClick={() => onSignUp(shop)}>{t('set.keepOnline')}</button>}
           {user && <button type="button" className="btn btn-quiet !text-rose-dark" onClick={() => setOpen({ kind: 'out' })}>{t('set.signOut')}</button>}

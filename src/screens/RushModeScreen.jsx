@@ -71,7 +71,7 @@ function QuickBill({ code, onClose, onCharge }) {
             <button key={p.id} type="button" aria-label={p.name} className={`relative rounded-[20px] p-3 text-left border ${cart[p.id] ? 'bg-amber/20 border-amber' : 'bg-white/10 border-white/10'}`} onClick={() => change(p, 1)}>
               {cart[p.id] > 0 && <span className="absolute -top-1 -right-1 min-w-[24px] h-6 px-1 rounded-full bg-amber text-navy text-[12px] font-black flex items-center justify-center">{cart[p.id]}</span>}
               <span className="block text-white font-bold text-[14px] leading-tight line-clamp-2">{p.name}</span>
-              <span className="block text-white/60 text-[11px]">{t('stock.remaining', { left: t.qty(inStock(p), p.unit) })}</span>
+              <span className="block text-white/60 text-[12px]">{t('stock.remaining', { left: t.qty(inStock(p), p.unit) })}</span>
               <span className="block text-amber font-black text-[16px] mt-1">{rupees(p.price)}</span>
             </button>
           ))}

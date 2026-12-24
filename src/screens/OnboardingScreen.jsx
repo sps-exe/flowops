@@ -129,7 +129,7 @@ export default function OnboardingScreen({ onComplete }) {
 
   return (
     <main className="phone-frame screen-enter">
-      <div className="h-full overflow-y-auto scroll-hidden flex flex-col bg-white" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="h-full overflow-y-auto scroll-hidden flex flex-col bg-white" style={{ paddingTop: 'env(safe-area-inset-top)', backgroundImage: `linear-gradient(180deg, ${slide.color}26, transparent 65%)` }}>
         <div className="flex justify-end px-3 pt-3">
           <button type="button" className="link no-underline" onClick={onComplete}>{t('go.skip')}</button>
         </div>

@@ -384,7 +384,7 @@ export const TEXT = {
   'pay.Khata': ['Khata (pay later)', 'उधार (खाते में)', 'Udhaar (khate mein)'],
   'err.name': ['Write a name first', 'पहले नाम लिखें', 'Pehle naam likho'],
   'err.price': ['Write the price in rupees, like 45 or 12.50', 'दाम रुपये में लिखें, जैसे 45 या 12.50', 'Daam rupaye mein likho, jaise 45 ya 12.50'],
-  'err.amount': ['Write the amount in rupees, like 200', 'रक़म रुपये में लिखें, जैसे 200', 'Rakam rupaye mein likho, jaise 200'],
+  'err.amount': ['Write the amount in rupees, like 200 (up to 1 crore)', 'रक़म रुपये में लिखें, जैसे 200 (1 करोड़ तक)', 'Rakam rupaye mein likho, jaise 200 (1 crore tak)'],
   'err.qty': ['Write how many, like 5', 'कितना है, लिखें, जैसे 5', 'Kitna hai, likho, jaise 5'],
   'err.phone': ['A phone number has 10 digits', 'फ़ोन नंबर में 10 अंक होते हैं', 'Phone number mein 10 number hote hain'],
   'err.pin': ['Those are not the right 4 numbers', 'ये 4 अंक सही नहीं हैं', 'Yeh 4 number sahi nahi hain'],

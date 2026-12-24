@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BarChart2, BookOpen, Package, Receipt, Settings } from 'lucide-react';
 import Field, { number } from './parts/Field.jsx';
 import { Guard } from './parts/Problem.jsx';
@@ -85,7 +85,14 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
   const screen = locked && hidden.includes(known) ? 'bills' : known;
 
   // Auto rush: once a day, in the two hours after the chosen time, while the app is open.
+  const rushAt = useRef(business.rushTime);
   useEffect(() => {
+    // Just switched on inside its own window: it starts from tomorrow, not under the owner's finger.
+    if (rushAt.current !== business.rushTime) {
+      rushAt.current = business.rushTime;
+      const time = clock();
+      if (business.rushTime && time >= business.rushTime && time < later(business.rushTime, 2)) store.set(`${lockKey}_rush`, dayKey());
+    }
     const look = () => {
       const time = clock();
       setNow(time);
@@ -166,7 +173,7 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
           />
         )}
       </div>
-      <nav className="shrink-0 flex bg-white border-t border-surface-200 px-1" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <nav className="tabs shrink-0 flex bg-white border-t border-surface-200 px-1" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {TABS.filter(([tab]) => !locked || !hidden.includes(tab)).map(([tab, label, icon]) => {
           const Icon = icon;
           const active = screen === tab || (tab === 'reports' && screen === 'manual');
@@ -174,7 +181,7 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
             <a key={tab} href={`#${tab}`} aria-current={active ? 'page' : undefined} className="relative flex-1 min-w-0 flex flex-col items-center gap-0.5 py-1.5">
               {active && <span className="absolute top-0 w-8 h-[3px] bg-amber rounded-b-full" />}
               <span className={`w-10 h-9 rounded-2xl flex items-center justify-center ${active ? 'bg-navy text-white' : 'text-slate-500'}`}><Icon size={21} /></span>
-              <span className={`text-[11px] font-bold leading-tight text-center ${active ? 'text-navy' : 'text-slate-500'}`}>{t(label)}</span>
+              <span className={`text-[12px] font-bold leading-tight text-center ${active ? 'text-navy' : 'text-slate-500'}`}>{t(label)}</span>
             </a>
           );
         })}
@@ -300,7 +307,7 @@ function UpdateNote() {
   return (
     <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[95] w-[min(360px,calc(100%-24px))] flex items-center justify-between gap-3 rounded-2xl bg-navy text-white px-4 py-2 shadow-2xl">
       <span className="text-sm font-bold">{t('update.ready')}</span>
-      <button type="button" className="btn btn-amber !w-auto !min-h-[40px]" onClick={update}>{t('update.now')}</button>
+      <button type="button" className="btn btn-amber !w-auto !min-h-[44px]" onClick={update}>{t('update.now')}</button>
     </div>
   );
 }

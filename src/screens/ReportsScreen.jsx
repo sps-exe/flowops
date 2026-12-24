@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MessageCircle, Printer } from 'lucide-react';
+import { ClipboardList, MessageCircle, NotebookPen, Printer, ReceiptText } from 'lucide-react';
 import Field, { number } from '../parts/Field.jsx';
 import SavedBill, { when } from '../parts/SavedBill.jsx';
 import Sheet from '../parts/Sheet.jsx';
@@ -72,7 +72,7 @@ export default function ReportsScreen() {
         title={t(today ? 'day.title' : 'day.other')} sub={label}
         extra={<div className="seg mt-3">{PERIODS.map((p) => <button key={p} type="button" aria-pressed={kind === p} onClick={() => setKind(p)}>{t(`day.${p}`)}</button>)}</div>}
       >
-        <input type="date" aria-label={t('day.pick')} className="shrink-0 w-[132px] min-h-[44px] rounded-2xl bg-surface-100 px-2 text-[13px] font-bold text-navy" value={dayKey(date)} max={dayKey()} onChange={(e) => e.target.value && go(new Date(`${e.target.value}T12:00:00`))} />
+        <input type="date" aria-label={t('day.pick')} className="shrink-0 w-[132px] max-[359px]:w-[120px] min-h-[44px] rounded-2xl bg-surface-100 px-2 text-[13px] font-bold text-navy" value={dayKey(date)} max={dayKey()} onChange={(e) => e.target.value && go(new Date(`${e.target.value}T12:00:00`))} />
       </Head>
       <div className="body">
         <div className="flex justify-between">
@@ -83,7 +83,7 @@ export default function ReportsScreen() {
           <p className="hidden print:block font-black text-xl">{shop.business.name} · {label}</p>
           <div className="rounded-[28px] bg-navy text-white p-5">
             <p className="flex justify-between text-blue-100 text-xs font-black uppercase tracking-widest"><span>{t('day.profit')}</span>{today && <span className="text-amber">● {t('day.live')}</span>}</p>
-            <p className="font-black text-[40px]">{rupees(r.profit)}</p>
+            <p className="font-black big">{rupees(r.profit)}</p>
             {r.unknownCost > 0 && <p className="text-blue-100 text-[12px]">{t('day.unknown', { amount: rupees(r.unknownCost) })}</p>}
           </div>
           {kind === 'day' && (goal ? (
@@ -95,7 +95,7 @@ export default function ReportsScreen() {
           ) : <button type="button" className="btn btn-quiet" onClick={() => setOpen({ kind: 'goal' })}>🎯 {t('day.setGoal')}</button>)}
           <div className="grid grid-cols-2 gap-3">
             {[['day.sales', rupees(r.sales), 'text-emerald-dark'], ['day.bills', r.bills.length, 'text-navy'], ['day.spent', rupees(r.spent), 'text-rose-dark'], ['day.margin', r.margin === null ? '—' : `${r.margin}%`, 'text-amber-dark']].map(([key, value, tone]) => (
-              <div key={key} className="card"><p className="label">{t(key)}</p><p className={`font-black text-[22px] ${tone}`}>{value}</p></div>
+              <div key={key} className="card min-w-0"><p className="label">{t(key)}</p><p className={`font-black mid ${tone}`}>{value}</p></div>
             ))}
           </div>
           <div className="card"><p className="flex justify-between font-black text-navy"><span>💵 {t('day.box')}</span><span>{rupees(r.cash)}</span></p><p className="text-slate-500 text-[12px]">{t('day.boxNote')}</p></div>
@@ -135,9 +135,9 @@ export default function ReportsScreen() {
             ))}
           </div>
         )}
-        <button type="button" className="btn" onClick={() => setOpen({ kind: 'summary' })}>📋 {t('day.summary')}</button>
-        <a className="btn btn-quiet" href="#manual">📓 {t('day.manual')}</a>
-        <button type="button" className="btn btn-quiet" aria-expanded={history} onClick={() => setHistory(!history)}>🧾 {t('day.history')} ({r.bills.length})</button>
+        <button type="button" className="btn" onClick={() => setOpen({ kind: 'summary' })}><ClipboardList size={18} />{t('day.summary')}</button>
+        <a className="btn btn-quiet" href="#manual"><NotebookPen size={18} />{t('day.manual')}</a>
+        <button type="button" className="btn btn-quiet" aria-expanded={history} onClick={() => setHistory(!history)}><ReceiptText size={18} />{t('day.history')} ({r.bills.length})</button>
         {history && (
           <div className="space-y-2">
             {!r.bills.length && <p className="text-center text-slate-500">{t('day.noBills')}</p>}

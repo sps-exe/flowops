@@ -58,7 +58,7 @@ export default function SavedBill({ id, onClose, fresh }) {
         <div className="text-center" role="status">
           <div className="success-anim mx-auto w-20 h-20 rounded-full bg-emerald flex items-center justify-center mb-3"><Check size={40} className="text-white" strokeWidth={3} /></div>
           <h1 className="title">{t('bill.made')} #{bill.number}</h1>
-          <p className="text-emerald-dark font-black text-[40px] leading-tight">{rupees(bill.total)}</p>
+          <p className="text-emerald-dark font-black big">{rupees(bill.total)}</p>
           <p className="text-navy font-bold">{t(DONE[bill.payment], { amount: rupees(bill.total), name: bill.customerName })}</p>
         </div>
       )}
@@ -72,7 +72,7 @@ export default function SavedBill({ id, onClose, fresh }) {
         <ul className="space-y-2">
           {bill.items.map((i, n) => (
             <li key={n} className="flex justify-between gap-3 text-[14px]">
-              <span className="text-slate-600 font-medium min-w-0">{i.name} <span className="text-slate-400">× {i.unit ? t.qty(i.qty, i.unit) : i.qty}</span></span>
+              <span className="text-slate-600 font-medium min-w-0">{i.name} <span className="text-slate-500">× {i.unit ? t.qty(i.qty, i.unit) : i.qty}</span></span>
               <b className="text-navy shrink-0">{rupees(lineTotal(i))}</b>
             </li>
           ))}
@@ -88,7 +88,7 @@ export default function SavedBill({ id, onClose, fresh }) {
         <button type="button" className="btn btn-quiet" onClick={() => window.print()}><Printer size={18} />{t('bill.print')}</button>
       </div>
       {printer.available && canPrintSmall(business, bill) && (
-        <button type="button" className="btn btn-quiet" disabled={printer.busy} onClick={printSmall}>🖨️ {t('bill.printer')}</button>
+        <button type="button" className="btn btn-quiet" disabled={printer.busy} onClick={printSmall}><Printer size={18} />{t('bill.printer')}</button>
       )}
       <button type="button" className="link" onClick={() => setAsking(true)}>{t('bill.cancel')}</button>
       {asking && <Ask question={t('bill.cancelAsk', { n: bill.number })} onYes={cancel} onClose={() => setAsking(false)} />}

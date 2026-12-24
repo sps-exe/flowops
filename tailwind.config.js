@@ -15,17 +15,17 @@ export default {
         amber: {
           DEFAULT: '#F59E0B',
           light: '#FBBF24',
-          dark: '#D97706',
+          dark: '#B45309',
         },
         emerald: {
           DEFAULT: '#10B981',
           light: '#34D399',
-          dark: '#059669',
+          dark: '#047857',
         },
         rose: {
           DEFAULT: '#EF4444',
           light: '#F87171',
-          dark: '#DC2626',
+          dark: '#B91C1C',
         },
         surface: {
           50: '#F8FAFC',

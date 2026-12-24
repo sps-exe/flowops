@@ -72,8 +72,8 @@ export function PinPad({ title, help, error, onPin, onClose, onForgot }) {
     }
   };
   return (
-    <div className="absolute inset-0 z-[70] bg-navy/90 flex items-center justify-center p-5" role="dialog" aria-label={title}>
-      <div className="w-full max-w-[320px] rounded-[30px] bg-[#102B4B] border border-white/15 p-5 text-center">
+    <div className="absolute inset-0 z-[70] bg-navy/90 flex overflow-y-auto p-5" role="dialog" aria-label={title}>
+      <div className="m-auto w-full max-w-[320px] rounded-[30px] bg-[#102B4B] border border-white/15 p-5 text-center">
         <p className="text-3xl mb-2" aria-hidden="true">🔒</p>
         <h2 className="text-white font-black text-2xl">{title}</h2>
         <p className="text-blue-100 text-[14px] font-semibold mb-4">{help}</p>

@@ -13,7 +13,7 @@ function Input({ icon, label, ...input }) {
   return (
     <label className="field">
       <span>{label}</span>
-      <span className="field-box"><Icon size={20} className="text-slate-400 shrink-0" /><input {...input} /></span>
+      <span className="field-box"><Icon size={20} className="text-slate-500 shrink-0" /><input {...input} /></span>
     </label>
   );
 }
@@ -88,8 +88,8 @@ export default function AuthScreen({ start = 'register', moving, onDone, onBack,
   return (
     <main className="phone-frame screen-enter">
       <div className="h-full overflow-y-auto scroll-hidden bg-navy flex flex-col">
-        <div className="relative shrink-0 flex flex-col items-center px-6 pt-8 pb-5 text-white">
-          <button type="button" className="icon-btn absolute left-4 top-4 bg-white/10 text-white" onClick={onBack} aria-label={t('go.back')}><ArrowLeft size={20} /></button>
+        <div className="relative shrink-0 flex flex-col items-center px-6 pb-5 text-white" style={{ paddingTop: 'max(32px, calc(env(safe-area-inset-top) + 16px))' }}>
+          <button type="button" className="icon-btn absolute left-4 bg-white/10 text-white" style={{ top: 'max(16px, env(safe-area-inset-top))' }} onClick={onBack} aria-label={t('go.back')}><ArrowLeft size={20} /></button>
           <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center mb-3"><Zap size={28} className="text-navy" /></div>
           <h1 className="text-3xl font-black">OneFlow</h1>
           <p className="text-blue-100 text-sm font-medium">{t('app.tagline')}</p>

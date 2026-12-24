@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Minus, Plus, Search, Trash2, UserPlus, X, Zap } from 'lucide-react';
+import { ChevronRight, Lock, Minus, Plus, Search, Trash2, UserPlus, X, Zap } from 'lucide-react';
 import Field, { number } from '../parts/Field.jsx';
 import SavedBill from '../parts/SavedBill.jsx';
 import Sheet, { Ask } from '../parts/Sheet.jsx';
@@ -11,6 +11,12 @@ import { readNumber, round, rupees, sum } from '../utils/money.js';
 import { addStock, gstOn, inStock, isLoose, isLow, lineTotal, newId, nextNumber, saveCustomer, savePrefs, sell, ShopError, soldCounts } from '../utils/shop.js';
 
 const PAY = [['UPI', '📱'], ['Cash', '💵'], ['Khata', '📘'], ['Card', '💳']];
+// With the keyboard open there is little room, so the box being typed in moves to the top.
+const toTop = (e) => {
+  const box = e.currentTarget;
+  setTimeout(() => { if (window.innerHeight < 520) box.scrollIntoView({ block: 'start' }); }, 300);
+};
+
 const greeting = (hour) => (hour < 12 ? 'greet.morning' : hour < 17 ? 'greet.afternoon' : 'greet.evening');
 
 function OtherItem({ onAdd, onClose }) {
@@ -156,7 +162,7 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
   if (savedId && shop.bills.some((b) => b.id === savedId)) {
     return (
       <div className="screen screen-enter">
-        <div className="body !pt-6"><SavedBill id={savedId} fresh onClose={() => setSavedId(null)} /></div>
+        <div className="body" style={{ paddingTop: 'max(24px, env(safe-area-inset-top))' }}><SavedBill id={savedId} fresh onClose={() => setSavedId(null)} /></div>
       </div>
     );
   }
@@ -166,11 +172,11 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
 
   return (
     <div className="screen screen-enter relative">
-      {locked && <button type="button" className="shrink-0 bg-rose-dark text-white text-[13px] font-bold py-2.5" onClick={onUnlock}>🔒 {t('pos.staff')}</button>}
-      <header className="head !pb-3">
+      {locked && <button type="button" className="shrink-0 min-h-[44px] flex items-center justify-center gap-2 bg-rose-dark text-white text-[13px] font-bold py-2.5" style={{ paddingTop: 'max(10px, env(safe-area-inset-top))' }} onClick={onUnlock}><Lock size={15} />{t('pos.staff')}</button>}
+      <header className={`head !pb-3 ${locked ? '!pt-3' : ''}`}>
         <div className="flex items-center gap-2">
           <div className="flex-1 min-w-0">
-            <p className="label">{t(greeting(new Date().getHours()))}</p>
+            <p className="label greeting">{t(greeting(new Date().getHours()))}</p>
             <h1 className="title !text-[18px] line-clamp-2 break-words">{business.name || 'OneFlow'}</h1>
           </div>
           <button type="button" className="shrink-0 min-h-[44px] flex items-center gap-1 rounded-2xl bg-amber/10 border border-amber/30 px-3 text-amber-dark font-black text-[13px]" onClick={onRush}>
@@ -185,11 +191,11 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
         {lowCount > 0 && !count && <a href="#inventory" className="block rounded-2xl bg-amber/10 border border-amber/40 px-4 py-3 text-[14px] font-bold text-navy">⚠️ {t('pos.lowNow', { n: lowCount })}</a>}
 
         {asking || customer ? (
-          <div className="grid gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-2" onFocus={toTop}>
             <div className="field-box !bg-white">
-              <UserPlus size={18} className="text-slate-400" />
+              <UserPlus size={18} className="text-slate-500" />
               <input autoFocus={asking} aria-label={t('pos.customer')} placeholder={t('pos.customer')} value={customer} maxLength={60} onChange={(e) => setCustomer(e.target.value)} />
-              <button type="button" className="icon-btn !w-9 !h-9" aria-label={t('go.close')} onClick={() => { setCustomer(''); setAsking(false); }}><X size={16} /></button>
+              <button type="button" className="icon-btn" aria-label={t('go.close')} onClick={() => { setCustomer(''); setAsking(false); }}><X size={16} /></button>
             </div>
             {matches.map((c) => (
               <button key={c.id} type="button" className="card !py-2.5 flex justify-between text-left" onClick={() => setCustomer(c.name)}>
@@ -200,7 +206,7 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
           </div>
         ) : (
           <button type="button" className="card !py-3 w-full flex items-center gap-3 text-left" onClick={() => setAsking(true)}>
-            <UserPlus size={18} className="text-slate-400" /><span className="flex-1 text-slate-500 font-semibold text-[14px]">{t('pos.customer')}</span><ChevronRight size={18} className="text-slate-300" />
+            <UserPlus size={18} className="text-slate-500" /><span className="flex-1 text-slate-500 font-semibold text-[14px]">{t('pos.customer')}</span><ChevronRight size={18} className="text-slate-300" />
           </button>
         )}
 
@@ -212,9 +218,9 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
           ))}
         </div>
 
-        <div className={tour === 1 ? 'tour-ring' : ''}>
+        <div className={tour === 1 ? 'tour-ring' : ''} onFocus={toTop}>
           <div className="field-box !bg-white !rounded-[24px] shadow-sm">
-            <Search size={18} className="text-slate-400" />
+            <Search size={18} className="text-slate-500" />
             <input type="search" aria-label={t('pos.search')} placeholder={t('pos.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         </div>
@@ -257,7 +263,7 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
         {!count ? (
           <div className="text-center py-4 text-slate-500"><p className="text-4xl" aria-hidden="true">🛒</p><p className="font-black">{t('pos.cartEmpty')}</p><p className="text-[13px]">{t('pos.cartEmptyHelp')}</p></div>
         ) : (
-          <section aria-label={t('pos.cart')} className="space-y-2">
+          <section id="cart" aria-label={t('pos.cart')} className="space-y-2">
             <div className="flex items-center justify-between">
               <p className="label">{t('pos.cart')} ({count})</p>
               <button type="button" className="chip !text-rose-dark flex items-center gap-1" onClick={() => setOpen({ kind: 'clear' })}><Trash2 size={14} />{t('pos.clear')}</button>
@@ -297,6 +303,13 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
       </div>
 
       <div className="shrink-0 bg-white border-t border-surface-200 rounded-t-[28px] px-5 py-3">
+        {count > 0 && (
+          // The bill itself is below the quick items, so its total stays in sight here.
+          <button type="button" className="pinned-total w-full min-h-[44px] -mt-2 mb-1 flex items-center justify-between gap-3 text-left text-navy font-bold text-[14px]" onClick={() => document.getElementById('cart')?.scrollIntoView({ block: 'start' })}>
+            <span className="min-w-0">{t('pos.cart')} ({count}){gst > 0 && ` · ${t('pos.gst')} ${rupees(gst)}`}</span>
+            <b className="shrink-0 text-emerald-dark text-[18px]">{rupees(total)}</b>
+          </button>
+        )}
         <button type="button" className={`btn min-h-[56px] ${tour === 3 ? '!relative z-50 ring-4 ring-amber' : ''}`} disabled={!count && tour !== 3} onClick={make}>
           {t('pos.make')}{count > 0 && ` — ${rupees(total)}`}
         </button>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MessageCircle, Phone, Search, UserPlus } from 'lucide-react';
+import { MessageCircle, Pencil, Phone, Search, UserPlus } from 'lucide-react';
 import Field, { number } from '../parts/Field.jsx';
 import { PersonForm } from '../parts/PersonForm.jsx';
 import Sheet, { Ask } from '../parts/Sheet.jsx';
@@ -54,12 +54,12 @@ function Person({ person, onOpen }) {
       <div className="body">
         <div className="card text-center">
           <p className="label">{balance}</p>
-          <p className={`font-black text-[40px] ${person.due > 0 ? 'text-rose-dark' : 'text-emerald-dark'}`}>{rupees(Math.abs(person.due))}</p>
+          <p className={`font-black big ${person.due > 0 ? 'text-rose-dark' : 'text-emerald-dark'}`}>{rupees(Math.abs(person.due))}</p>
         </div>
         {person.due > 0 && <button type="button" className="btn btn-green min-h-[58px]" onClick={() => onOpen({ kind: 'take', person })}>💰 {t('khata.take')}</button>}
         {person.due > 0 && <button type="button" className="btn btn-quiet" onClick={remind}><MessageCircle size={18} />{t('khata.remind')}</button>}
         {person.phone && <a className="btn btn-quiet" href={`tel:${person.phone}`}><Phone size={18} />{t('khata.call')}</a>}
-        <button type="button" className="btn btn-quiet" onClick={() => onOpen({ kind: 'edit', person })}>✏️ {t('khata.edit')}</button>
+        <button type="button" className="btn btn-quiet" onClick={() => onOpen({ kind: 'edit', person })}><Pencil size={18} />{t('khata.edit')}</button>
         {history.length > 0 && (
           <div>
             <p className="label mb-2">{t('khata.history')}</p>
@@ -145,7 +145,7 @@ export default function KhataScreen({ id }) {
       <div className="body">
         <div className="rounded-[24px] bg-navy text-white p-5">
           <p className="text-blue-100 text-xs font-black uppercase tracking-widest">{t('khata.toCollect')}</p>
-          <p className="font-black text-[36px]">{rupees(sum(owing.map((c) => c.due)))}</p>
+          <p className="font-black big">{rupees(sum(owing.map((c) => c.due)))}</p>
           <p className="text-blue-100 text-[13px]">{owing.length ? t('khata.from', { n: owing.length }) : t('khata.clear')}</p>
         </div>
         {first && (
@@ -155,15 +155,18 @@ export default function KhataScreen({ id }) {
           </a>
         )}
         {shop.customers.length > 0 && (
-          <div className="field-box !bg-white"><Search size={18} className="text-slate-400" /><input type="search" aria-label={t('khata.find')} placeholder={t('khata.find')} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+          <div className="field-box !bg-white"><Search size={18} className="text-slate-500" /><input type="search" aria-label={t('khata.find')} placeholder={t('khata.find')} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
         )}
         {!list.length && <p className="card text-center text-slate-500 font-medium">{t(shop.customers.length ? 'khata.none' : 'khata.empty')}</p>}
         {list.map((c) => (
           <div key={c.id} className="card !p-3 flex items-center gap-3">
             <a href={`#khata/${encodeURIComponent(c.id)}`} className="flex-1 min-w-0 flex items-center gap-3 min-h-[48px]">
               <span className="w-11 h-11 shrink-0 rounded-2xl bg-surface-100 text-navy font-black flex items-center justify-center">{initials(c.name)}</span>
-              <span className="flex-1 min-w-0"><b className="block text-navy truncate">{c.name}</b><span className="text-slate-500 text-[12px]">{c.phone}</span></span>
-              <b className={c.due > 0 ? 'text-rose-dark' : 'text-emerald-dark'}>{c.due ? rupees(c.due) : `✓ ${t('khata.settled')}`}</b>
+              {/* The amount drops under the name when the two do not fit side by side. */}
+              <span className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-x-2">
+                <span className="flex-1 min-w-[7em]"><b className="block text-navy">{c.name}</b><span className="text-slate-500 text-[12px]">{c.phone}</span></span>
+                <b className={c.due > 0 ? 'text-rose-dark' : 'text-emerald-dark'}>{c.due ? rupees(c.due) : `✓ ${t('khata.settled')}`}</b>
+              </span>
             </a>
             {c.phone && <a className="icon-btn" href={`tel:${c.phone}`} aria-label={`${t('khata.call')} ${c.name}`}><Phone size={18} /></a>}
           </div>
