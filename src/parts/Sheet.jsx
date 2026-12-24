@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import useBack from '../hooks/useBack.js';
 import { useLanguage } from '../store/AppContext.jsx';
 
 // The second tap of a double tap would land on whatever is behind a sheet that just closed.
@@ -17,6 +18,7 @@ export default function Sheet({ title, onClose, children, plain }) {
   const ref = useRef(null);
   const { t } = useLanguage();
   const lastTap = useRef([0, 0]);
+  useBack(onClose);
   // A layout effect, because the browser only gives the focus back while the sheet is still on the page.
   useLayoutEffect(() => {
     const dialog = ref.current;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, Globe, Info, Shield, Wifi } from 'lucide-react';
+import { Bell, Globe, Info, Lock, Pencil, Shield, Wifi } from 'lucide-react';
 import Field from '../parts/Field.jsx';
 import Sheet, { Ask } from '../parts/Sheet.jsx';
 import { when } from '../parts/SavedBill.jsx';
@@ -47,6 +47,24 @@ function EditProfile({ onClose }) {
       </form>
     </Sheet>
   );
+}
+
+// The PIN is typed twice, so one wrong tap does not lock the owner out.
+function NewPin({ onPin, onClose }) {
+  const { t } = useLanguage();
+  const [first, setFirst] = useState('');
+  const [missed, setMissed] = useState(false);
+  const typed = (pin) => {
+    if (!first) {
+      setMissed(false);
+      setFirst(pin);
+    } else if (pin === first) onPin(pin);
+    else {
+      setMissed(true);
+      setFirst('');
+    }
+  };
+  return <PinPad key={first ? 'again' : 'new'} title={t(first ? 'set.pinAgain' : 'set.pinNew')} help={t('set.accessNote')} error={missed ? t('set.pinNoMatch') : ''} onPin={typed} onClose={onClose} />;
 }
 
 // A time of day with an on/off switch. Empty means off.
@@ -134,6 +152,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
       await cloud.leave(user.uid);
       store.remove(`oneflow_bill_${user.uid}`);
       store.remove(`flowops_cloud_${user.uid}`);
+      store.remove(`flowops_new_${user.uid}`);
       onClose();
       window.location.reload();
     } catch (error) {
@@ -158,14 +177,14 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
             </div>
           </div>
           {[['set.type', business.type || t('set.kirana')], ['set.place', business.location], ['set.phone', business.phone], ['set.gst', business.gst]].map(([label, value]) => (
-            <p key={label} className="flex justify-between gap-3 text-[13px] border-b border-surface-100 pb-1.5"><span className="text-slate-500 font-semibold">{t(label)}</span><b className="text-navy text-right break-all">{value || t('set.notSet')}</b></p>
+            <p key={label} className="flex justify-between gap-3 text-[13px] border-b border-surface-100 pb-1.5"><span className="text-slate-500 font-semibold">{t(label)}</span><b className="text-navy text-right">{value || t('set.notSet')}</b></p>
           ))}
-          <button type="button" className="btn btn-quiet" onClick={() => setOpen({ kind: 'profile' })}>✏️ {t('set.edit')}</button>
+          <button type="button" className="btn btn-quiet" onClick={() => setOpen({ kind: 'profile' })}><Pencil size={18} />{t('set.edit')}</button>
         </Card>
 
         <Card icon={Shield} title={t('set.access')}>
           <p className="text-slate-500 text-[13px]">{t('set.accessNote')}</p>
-          <button type="button" className="btn btn-quiet !text-rose-dark" onClick={() => setOpen({ kind: 'lock' })}>🔒 {t('set.lock')}</button>
+          <button type="button" className="btn btn-quiet !text-rose-dark" onClick={() => setOpen({ kind: 'lock' })}><Lock size={18} />{t('set.lock')}</button>
         </Card>
 
         <Card icon={Bell} title={t('set.alerts')}>
@@ -184,13 +203,13 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
         <Card icon={Globe} title={t('set.language')}><LanguagePick /></Card>
 
         <Card title={`💾 ${t('set.backup')}`}>
-          <button type="button" className="btn btn-green" onClick={() => openWhatsApp(summaryText(business, today, dayKey(), t), business.phone)}>{t('set.backupWa')}</button>
+          <button type="button" className="btn btn-green" onClick={() => openWhatsApp(summaryText(business, today, when(new Date(), language, { day: 'numeric', month: 'long', year: 'numeric' }), t), business.phone)}>{t('set.backupWa')}</button>
           <button type="button" className="btn btn-quiet" onClick={backup}>{t('set.backupFile')}</button>
           {(kind === 'phone' || localKey) && <label className="btn btn-quiet cursor-pointer">{t('set.restore')}<input type="file" accept=".json,application/json" className="sr-only" onChange={restore} /></label>}
         </Card>
 
         <Card title={`👤 ${t('set.account')}`}>
-          {user && <p className="text-slate-500 text-[13px] break-all">{user.email}</p>}
+          {user && <p className="text-slate-500 text-[13px]">{user.email}</p>}
           {oldRecords && <><p className="text-[13px] text-navy">{t('set.old')}</p><button type="button" className="btn btn-quiet" onClick={saveOldRecords}>{t('set.oldSave')}</button></>}
           {kind === 'phone' && hasAccounts && <button type="button" className="btn" onClick={() => onSignUp(shop)}>{t('set.keepOnline')}</button>}
           {user && <button type="button" className="btn btn-quiet !text-rose-dark" onClick={() => setOpen({ kind: 'out' })}>{t('set.signOut')}</button>}
@@ -208,7 +227,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
       </div>
 
       {open?.kind === 'profile' && <EditProfile onClose={close} />}
-      {open?.kind === 'lock' && <PinPad title={t('set.pinNew')} help={t('set.accessNote')} onClose={close} onPin={(pin) => { close(); onLock(pin); }} />}
+      {open?.kind === 'lock' && <NewPin onClose={close} onPin={(pin) => { close(); onLock(pin); }} />}
       {open?.kind === 'out' && <Ask question={t('set.signOutAsk')} onYes={signOut} onClose={close} />}
       {open?.kind === 'reset' && <Ask question={t('set.resetAsk')} onYes={reset} onClose={close} />}
       {open?.kind === 'restore' && <Ask question={t('set.restoreAsk', { items: open.shop.products.length, bills: open.shop.bills.length, people: open.shop.customers.length })} onYes={() => { close(); replace(open.shop, 'set.restored'); }} onClose={close} />}

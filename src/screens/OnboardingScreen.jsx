@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import useBack from '../hooks/useBack.js';
 import { useLanguage } from '../store/AppContext.jsx';
 
 const slides = (t) => [
@@ -124,10 +125,11 @@ export default function OnboardingScreen({ onComplete }) {
   const all = slides(t);
   const slide = all[current];
   const last = current === all.length - 1;
+  useBack(() => setCurrent((n) => Math.max(0, n - 1)));
 
   return (
     <main className="phone-frame screen-enter">
-      <div className="h-full overflow-y-auto scroll-hidden flex flex-col bg-white" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="h-full overflow-y-auto scroll-hidden flex flex-col bg-white" style={{ paddingTop: 'env(safe-area-inset-top)', backgroundImage: `linear-gradient(180deg, ${slide.color}26, transparent 65%)` }}>
         <div className="flex justify-end px-3 pt-3">
           <button type="button" className="link no-underline" onClick={onComplete}>{t('go.skip')}</button>
         </div>

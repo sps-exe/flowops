@@ -56,7 +56,7 @@ export default function ManualBridgeScreen() {
           <div className="seg">{TYPES.map(([key, icon]) => <button key={key} type="button" aria-pressed={type === key} onClick={() => setType(key)}><span aria-hidden="true">{icon}</span>{t(`man.${key}`)}</button>)}</div>
           <Field label={t('man.amount')} prefix="₹" value={amount} onChange={(e) => setAmount(e.target.value)} {...number} />
           <Field label={t('man.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 max-[359px]:grid-cols-1">
             <Field label={t('man.date')} type="date" value={date} max={dayKey()} onChange={(e) => pickDate(e.target.value)} />
             <Field label={t('man.time')} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
           </div>
@@ -70,8 +70,7 @@ export default function ManualBridgeScreen() {
         {list.map((entry) => (
           <div key={entry.id} className="card !p-3 flex items-center gap-3">
             <span className="text-2xl" aria-hidden="true">{TYPES.find(([key]) => key === entry.type)?.[1]}</span>
-            <span className="flex-1 min-w-0"><b className="block text-navy">{entry.description || t(`man.${entry.type}`)}</b><span className="text-slate-500 text-[12px]">{t(`man.${entry.type}`)} · {when(entry.createdAt, language, { hour: 'numeric', minute: '2-digit' })}</span></span>
-            <b className="text-navy">{rupees(entry.amount)}</b>
+            <span className="flex-1 min-w-0"><b className="block text-navy">{entry.description || t(`man.${entry.type}`)}</b><span className="block text-slate-500 text-[12px]">{t(`man.${entry.type}`)} · {when(entry.createdAt, language, { hour: 'numeric', minute: '2-digit' })}</span><b className="block text-navy">{rupees(entry.amount)}</b></span>
             <button type="button" className="icon-btn !text-rose-dark" aria-label={t('man.removeAsk')} onClick={() => setRemoving(entry)}><Trash2 size={18} /></button>
           </div>
         ))}

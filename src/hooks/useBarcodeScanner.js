@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 
 // USB and Bluetooth scanners act like a keyboard that types a code very fast and then presses Enter.
-export default function useBarcodeScanner(onScan) {
+// While Rush mode covers the app, only its own screens (`rush`) hear the scanner.
+export default function useBarcodeScanner(onScan, rush) {
   const handler = useRef(onScan);
   useEffect(() => { handler.current = onScan; });
 
@@ -10,6 +11,7 @@ export default function useBarcodeScanner(onScan) {
     let last = 0;
     const onKeyDown = (e) => {
       if (/^(input|textarea|select)$/i.test(e.target.tagName)) return;
+      if (!rush && document.querySelector('[data-rush]')) return;
       if (e.timeStamp - last > 100) code = '';
       last = e.timeStamp;
       if (e.key === 'Enter') {
@@ -22,5 +24,5 @@ export default function useBarcodeScanner(onScan) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [rush]);
 }

@@ -132,6 +132,7 @@ function SupplierForm({ supplier, onDone }) {
   const { act } = useShop();
   const { t } = useLanguage();
   const [id] = useState(() => supplier?.id || newId());
+  const [asking, setAsking] = useState(false);
   const [form, setForm] = useState({ name: supplier?.name || '', phone: supplier?.phone || '', items: supplier?.items || '', location: supplier?.location || '' });
   const save = async (e) => {
     e.preventDefault();
@@ -143,6 +144,8 @@ function SupplierForm({ supplier, onDone }) {
         <Field key={key} label={t(label)} value={form[key]} type={key === 'phone' ? 'tel' : 'text'} maxLength={max} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
       ))}
       <button type="submit" className="btn">{t('go.save')}</button>
+      {supplier && <button type="button" className="link !text-rose-dark" onClick={() => setAsking(true)}>{t('sup.delete')}</button>}
+      {asking && <Ask question={t('sup.deleteAsk', { name: supplier.name })} onClose={() => setAsking(false)} onYes={async () => { if (await act(() => [{ list: 'suppliers', id, remove: true }])) onDone(); }} />}
     </form>
   );
 }
@@ -168,7 +171,7 @@ function More({ onClose }) {
       Object.assign(result, counts);
       return steps;
     });
-    if (saved) say([t('stock.itemsDone', result), result.barcodes && t('stock.barcodes', { n: result.barcodes })].filter(Boolean).join(' '));
+    if (saved) say([t('stock.itemsDone', result), result.barcodes && t('stock.barcodes', { n: result.barcodes })].filter(Boolean).join(' '), true);
   };
 
   return (
@@ -234,7 +237,8 @@ export default function InventoryScreen() {
     <div className="screen screen-enter">
       <Head
         title={`📦 ${t('stock.title')}`}
-        extra={<button type="button" className="btn btn-quiet mt-3 !min-h-[44px] !text-[14px]" onClick={() => setOpen({ kind: 'more' })}><Truck size={18} />{t('stock.suppliers')}</button>}
+        // With items, Suppliers sits in the filter row and the list gets the space.
+        extra={!shop.products.length && <button type="button" className="btn btn-quiet mt-3 !min-h-[44px] !text-[14px]" onClick={() => setOpen({ kind: 'more' })}><Truck size={18} />{t('stock.suppliers')}</button>}
       >
         <button type="button" className="icon-btn" aria-label={t('stock.itemsOut')} onClick={() => download(`oneflow-items-${dayKey()}.csv`, itemsToCSV(shop.products))}><Download size={20} /></button>
         <button type="button" className="icon-btn !bg-navy !text-white" aria-label={t('stock.new')} onClick={() => setOpen({ kind: 'item' })}><Plus size={22} /></button>
@@ -243,7 +247,7 @@ export default function InventoryScreen() {
         <div className="grid grid-cols-3 gap-2">
           {tiles.map(([n, label, tone, to]) => (
             <button key={label} type="button" className={`rounded-[20px] border border-surface-200 py-2.5 px-1 ${tone}`} onClick={() => setFilter(to)}>
-              <b className="block text-[24px] font-black">{n}</b><span className="text-[11px] font-bold leading-tight">{t(label)}</span>
+              <b className="block text-[24px] font-black">{n}</b><span className="text-[12px] font-bold leading-tight">{t(label)}</span>
             </button>
           ))}
         </div>
@@ -255,13 +259,14 @@ export default function InventoryScreen() {
           </div>
         ) : (
           <>
-            <div className="field-box !bg-white"><Search size={18} className="text-slate-400" /><input type="search" aria-label={t('stock.search')} placeholder={t('stock.search')} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+            <div className="field-box !bg-white"><Search size={18} className="text-slate-500" /><input type="search" aria-label={t('stock.search')} placeholder={t('stock.search')} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
             <div className="flex gap-2 overflow-x-auto scroll-hidden">
+              <button type="button" className="chip flex items-center gap-1.5 !text-navy" onClick={() => setOpen({ kind: 'more' })}><Truck size={16} />{t('stock.suppliers')}</button>
               {FILTERS.map(([id, label]) => <button key={id} type="button" className="chip" aria-pressed={filter === id} onClick={() => setFilter(id)}>{t(label)}</button>)}
             </div>
             {categories.length > 0 && (
               <div className="flex gap-2 overflow-x-auto scroll-hidden">
-                {['', ...categories].map((c) => <button key={c} type="button" className="chip !min-h-[36px] !text-[12px]" aria-pressed={category === c} onClick={() => setCategory(c)}>{c ? t.category(c) : t('stock.anyCategory')}</button>)}
+                {['', ...categories].map((c) => <button key={c} type="button" className="chip !text-[12px]" aria-pressed={category === c} onClick={() => setCategory(c)}>{c ? t.category(c) : t('stock.anyCategory')}</button>)}
               </div>
             )}
             {!items.length && <p className="text-center text-slate-500 py-6">{t('stock.noMatch')}</p>}
@@ -276,11 +281,11 @@ export default function InventoryScreen() {
                       <h2 className="text-navy font-black text-[16px] leading-tight">{p.name}</h2>
                       <p className="text-slate-500 text-[12px] font-medium">{[t.category(p.category), rupees(p.price), sold?.last ? t('stock.lastSold', { when: when(sold.last, language) }) : t('stock.neverSold')].filter(Boolean).join(' • ')}</p>
                     </div>
-                    <p className="shrink-0 text-right text-slate-400 text-[10px] font-bold uppercase">{t('stock.soldToday')}<b className="block text-navy text-[20px]">{sold?.today || 0}</b></p>
+                    <p className="shrink-0 text-right text-slate-500 text-[12px] font-bold uppercase">{t('stock.soldToday')}<b className="block text-navy text-[20px]">{sold?.today || 0}</b></p>
                   </div>
                   <div className="flex items-center gap-2 mt-2">
                     <p className="text-[20px] font-black text-navy">{t('stock.remaining', { left: t.qty(inStock(p), p.unit) })}</p>
-                    {(critical || isLow(p)) && <span className={`rounded-full px-2 py-0.5 text-[11px] font-black ${critical ? 'bg-rose/15 text-rose-dark' : 'bg-amber/15 text-amber-dark'}`}>{t(critical ? 'stock.critical' : 'stock.lowBadge')}</span>}
+                    {(critical || isLow(p)) && <span className={`rounded-full px-2 py-0.5 text-[12px] font-black ${critical ? 'bg-rose/15 text-rose-dark' : 'bg-amber/15 text-amber-dark'}`}>{t(critical ? 'stock.critical' : 'stock.lowBadge')}</span>}
                   </div>
                   <div className="h-1.5 rounded-full bg-surface-100 overflow-hidden my-2"><div className={`h-full ${tone === 'rose' ? 'bg-rose' : tone === 'amber' ? 'bg-amber' : 'bg-emerald'}`} style={{ width: `${Math.min(100, (inStock(p) / (Math.max(p.minStock, 1) * 3)) * 100)}%` }} /></div>
                   <div className="flex gap-2">

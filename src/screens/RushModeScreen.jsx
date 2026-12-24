@@ -3,16 +3,20 @@ import { Check, Minus, Plus, Search, X, Zap } from 'lucide-react';
 import { useLanguage, useShop } from '../store/AppContext.jsx';
 import { when } from '../parts/SavedBill.jsx';
 import { dayKey } from '../utils/dates.js';
+import useBack from '../hooks/useBack.js';
+import useBarcodeScanner from '../hooks/useBarcodeScanner.js';
 import { buzz } from '../utils/haptics.js';
 import { rupees, sum } from '../utils/money.js';
-import { inStock, isLow, newId, salesByItem, sell } from '../utils/shop.js';
+import { billTotal, gstOn, inStock, isLow, newId, salesByItem, sell } from '../utils/shop.js';
 
 const DARK = { background: '#0B1C2E' };
 
-function QuickBill({ onClose, onCharge }) {
+function QuickBill({ code, onClose, onCharge }) {
   const { shop } = useShop();
-  const { t } = useLanguage();
-  const [cart, setCart] = useState({});
+  const { t, say } = useLanguage();
+  const scanned = (barcode) => barcode && shop.products.find((p) => p.barcode === barcode && inStock(p) > 0);
+  const [cart, setCart] = useState(() => (scanned(code) ? { [scanned(code).id]: Math.min(1, inStock(scanned(code))) } : {}));
+  useBack(onClose);
   const [payment, setPayment] = useState('Cash');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -27,12 +31,20 @@ function QuickBill({ onClose, onCharge }) {
   const shown = words ? available.filter((p) => p.name.toLowerCase().includes(words)) : category ? available.filter((p) => p.category === category) : top;
 
   const lines = shop.products.filter((p) => cart[p.id]).map((p) => ({ id: p.id, name: p.name, unit: p.unit, price: p.price, qty: cart[p.id] }));
-  const total = sum(lines.map((l) => l.price * l.qty));
+  const withGst = shop.business.gstOn === 'on';
+  const subtotal = billTotal(lines);
+  const total = sum([subtotal, withGst && lines.length ? gstOn(subtotal) : 0]);
   const count = lines.length ? sum(lines.map((l) => l.qty)) : 0;
   const change = (p, by) => {
     buzz();
     setCart((old) => ({ ...old, [p.id]: Math.max(0, Math.min(inStock(p), (old[p.id] || 0) + by)) }));
   };
+
+  useBarcodeScanner((barcode) => {
+    const item = scanned(barcode);
+    if (item) change(item, 1);
+    else say(t('pos.noBarcode', { code: barcode }));
+  }, true);
 
   return (
     <div className="absolute inset-0 z-50 flex flex-col" style={DARK} role="dialog" aria-label={t('rush.new')}>
@@ -59,7 +71,7 @@ function QuickBill({ onClose, onCharge }) {
             <button key={p.id} type="button" aria-label={p.name} className={`relative rounded-[20px] p-3 text-left border ${cart[p.id] ? 'bg-amber/20 border-amber' : 'bg-white/10 border-white/10'}`} onClick={() => change(p, 1)}>
               {cart[p.id] > 0 && <span className="absolute -top-1 -right-1 min-w-[24px] h-6 px-1 rounded-full bg-amber text-navy text-[12px] font-black flex items-center justify-center">{cart[p.id]}</span>}
               <span className="block text-white font-bold text-[14px] leading-tight line-clamp-2">{p.name}</span>
-              <span className="block text-white/60 text-[11px]">{t('stock.remaining', { left: t.qty(inStock(p), p.unit) })}</span>
+              <span className="block text-white/60 text-[12px]">{t('stock.remaining', { left: t.qty(inStock(p), p.unit) })}</span>
               <span className="block text-amber font-black text-[16px] mt-1">{rupees(p.price)}</span>
             </button>
           ))}
@@ -86,7 +98,7 @@ function QuickBill({ onClose, onCharge }) {
             <button key={p} type="button" aria-pressed={payment === p} className={`flex-1 min-h-[46px] rounded-2xl font-bold ${payment === p ? 'bg-amber text-navy' : 'bg-white/10 text-white/70'}`} onClick={() => setPayment(p)}>{p === 'Cash' ? '💵' : '📱'} {t(`pay.${p}`)}</button>
           ))}
         </div>
-        <button type="button" className="btn btn-amber min-h-[58px]" disabled={!lines.length} onClick={() => onCharge({ id, lines, payment, total })}>
+        <button type="button" className="btn btn-amber min-h-[58px]" disabled={!lines.length} onClick={() => onCharge({ id, lines, payment, total, withGst })}>
           {lines.length ? <><Check size={20} />{t('rush.charge', { amount: rupees(total), n: count })}</> : t('rush.pick')}
         </button>
       </div>
@@ -111,8 +123,12 @@ export default function RushModeScreen({ start, onExit }) {
     return () => clearTimeout(timer);
   }, [flash]);
 
-  const charge = async ({ id, lines, payment, total }) => {
-    if (!await act((latest) => sell(latest, { id, lines, payment, at: new Date().toISOString() }))) return;
+  useBack(onExit);
+  // A scan before the quick bill is open starts one with that item.
+  useBarcodeScanner((code) => { if (!billing) setBilling(code); }, true);
+
+  const charge = async ({ id, lines, payment, total, withGst }) => {
+    if (!await act((latest) => sell(latest, { id, lines, payment, withGst, at: new Date().toISOString() }))) return;
     buzz(40);
     setBilling(false);
     // The count before this sale, minus what was just sold.
@@ -127,7 +143,7 @@ export default function RushModeScreen({ start, onExit }) {
   const low = shop.products.filter(isLow).slice(0, 4);
 
   return (
-    <div className="absolute inset-0 z-40 flex flex-col screen-enter" style={DARK}>
+    <div className="absolute inset-0 z-40 flex flex-col screen-enter" style={DARK} data-rush>
       <header className="flex items-center justify-between px-5 pb-3" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
         <div>
           <p className="text-amber text-xs font-black uppercase tracking-widest flex items-center gap-1"><Zap size={14} fill="currentColor" />{t('rush.title')}</p>
@@ -156,7 +172,7 @@ export default function RushModeScreen({ start, onExit }) {
           </div>
         )}
       </div>
-      {billing && <QuickBill onClose={() => setBilling(false)} onCharge={charge} />}
+      {billing && <QuickBill code={billing === true ? '' : billing} onClose={() => setBilling(false)} onCharge={charge} />}
       {flash && (
         <button type="button" className="absolute inset-0 z-[55] bg-emerald-dark flex flex-col items-center justify-center text-white p-6 text-center" onClick={() => setFlash(null)}>
           <span className="success-anim w-20 h-20 rounded-full bg-white/20 flex items-center justify-center mb-4"><Check size={44} /></span>

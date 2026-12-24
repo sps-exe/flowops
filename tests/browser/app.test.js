@@ -199,6 +199,8 @@ test('rush mode, the helper lock and the register all work', async () => {
   await nav(page, 'Settings');
   await page.getByRole('button', { name: /Lock now/ }).click();
   for (const n of ['1', '2', '3', '4']) await tap(page, n);
+  await see(page, 'Type the same 4 numbers again');
+  for (const n of ['1', '2', '3', '4']) await tap(page, n);
   assert.equal(await page.getByRole('navigation').getByRole('link').count(), 3);
   await page.goto(`${url}#reports`);
   await page.getByRole('button', { name: /Helper mode/ }).click();
@@ -206,6 +208,124 @@ test('rush mode, the helper lock and the register all work', async () => {
   await nav(page, 'Settings');
   assert.deepEqual(errors, []);
   await context.close();
+});
+
+const typePin = async (page, pin) => { for (const n of pin) await tap(page, n); };
+const addItem = async (page, name, price, count) => {
+  await nav(page, 'Stock');
+  await page.getByRole('button', { name: 'New item', exact: true }).click();
+  await page.getByLabel('What is it?').fill(name);
+  await page.getByLabel('Selling price').fill(price);
+  await page.getByLabel('How many you have').fill(count);
+  await page.getByRole('button', { name: 'Save item' }).click();
+  await nav(page, 'Bill');
+  // The tour opens a moment after the first item appears.
+  await page.getByRole('button', { name: 'Skip', exact: true }).click({ timeout: 3000 }).catch(() => {});
+};
+
+test('Back closes sign up, a setup step and a sheet; GST counts on a phone shop, in Rush too', async () => {
+  const { context, page, errors } = await visit();
+  await page.goto(mockUrl);
+  await page.getByRole('button', { name: /Sign up/ }).click();
+  await page.goBack();
+  await see(page, 'Try a sample shop');
+  await tap(page, 'Use without account');
+  await tap(page, 'Skip');
+  await page.getByLabel('Shop name').fill('Phone Store');
+  await tap(page, 'Next');
+  await page.goBack();
+  await page.getByLabel('Shop name').waitFor();
+  await tap(page, 'Next');
+  await tap(page, 'Next');
+  await page.getByRole('button', { name: 'Start with an empty shop' }).click();
+  await addItem(page, 'Pen', '100', '1');
+
+  await page.getByRole('button', { name: /Other item/ }).click();
+  await page.goBack();
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  await see(page, 'Phone Store');
+
+  await quick(page, 'Pen').click();
+  await page.getByRole('checkbox').click();
+  await see(page, '₹105');
+  assert.ok(await page.getByRole('checkbox').isChecked());
+  // Selling more than was counted is saved, not an error.
+  await quick(page, 'Pen').click();
+  await page.getByRole('button', { name: 'Yes, sell it' }).click();
+  await see(page, '₹210');
+
+  await page.getByRole('button', { name: 'Rush' }).click();
+  await page.getByRole('button', { name: 'New quick bill' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Pen' }).click();
+  await see(page, 'Take ₹105');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('the helper lock asks twice, says a wrong PIN, and a forgotten one can be removed', async () => {
+  const { context, page, errors } = await visit();
+  await page.goto(url);
+  await openSample(page);
+  await nav(page, 'Settings');
+  await page.getByRole('button', { name: /Lock now/ }).click();
+  await typePin(page, '1234');
+  await typePin(page, '1235');
+  await see(page, 'did not match');
+  await typePin(page, '1234');
+  await see(page, 'Type the same 4 numbers again');
+  await typePin(page, '1234');
+  await page.getByRole('button', { name: /Helper mode/ }).click();
+  await typePin(page, '9999');
+  await see(page, 'Wrong PIN');
+  await tap(page, 'I forgot the PIN');
+  const phone = await page.evaluate(() => new Promise((resolve) => {
+    indexedDB.open('oneflow').onsuccess = (e) => {
+      e.target.result.transaction('shops').objectStore('shops').get('sample').onsuccess = (r) => resolve(r.target.result.business);
+    };
+  }));
+  await page.getByRole('dialog').locator('input').fill(phone.phone || phone.name);
+  await tap(page, 'Remove the lock');
+  await nav(page, 'Settings');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('moving a phone shop to an account leaves no copy behind, and a second phone does not start a new shop over it', async () => {
+  const { context, page, errors } = await visit();
+  await page.goto(mockUrl);
+  await tap(page, 'Use without account');
+  await tap(page, 'Skip');
+  await page.getByLabel('Shop name').fill('Moving Store');
+  await tap(page, 'Next');
+  await tap(page, 'Next');
+  await page.getByRole('button', { name: 'Start with an empty shop' }).click();
+  await addItem(page, 'Pen', '10', '5');
+  await nav(page, 'Settings');
+  await page.getByRole('button', { name: /online/i }).first().click();
+  await page.getByLabel('Email').fill('move@example.com');
+  await page.getByLabel('Password (6 or more)').fill('secret1');
+  await page.getByRole('button', { name: 'Create my shop account' }).click();
+  await see(page, 'Moving Store');
+  await nav(page, 'Settings');
+  await tap(page, 'Log out');
+  await tap(page, 'Yes');
+  await tap(page, 'Use without account');
+  await see(page, 'Skip');
+  await context.close();
+
+  const second = await visit();
+  await second.page.goto(mockUrl);
+  await second.page.evaluate((users) => {
+    localStorage.setItem('mockDb', 'missing');
+    localStorage.setItem('mockUsers', users);
+  }, JSON.stringify({ 'move@example.com': { password: 'secret1', user: { uid: 'u1', email: 'move@example.com' } } }));
+  await second.page.getByRole('button', { name: 'Sign in' }).click();
+  await second.page.getByLabel('Email').fill('move@example.com');
+  await second.page.getByLabel('Password', { exact: true }).fill('secret1');
+  await second.page.getByRole('button', { name: 'Sign in to my shop' }).click();
+  await see(second.page, 'could not be opened yet');
+  assert.deepEqual([...errors, ...second.errors], []);
+  await second.context.close();
 });
 
 test('someone who used the first version can open the new one without internet', async () => {

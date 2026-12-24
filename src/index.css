@@ -14,6 +14,11 @@ body {
 
 /* Full screen on a phone, a phone in the middle of a bigger screen. */
 .phone-frame { position: relative; width: 100%; max-width: 430px; height: 100%; height: 100dvh; overflow: hidden; background: #F8FAFC; }
+/* A long name, word or amount wraps inside its box instead of pushing past the edge. */
+.phone-frame, .sheet { overflow-wrap: anywhere; }
+.big { font-size: clamp(22px, 9vw, 40px); line-height: 1.15; }
+.mid { font-size: clamp(17px, 5.6vw, 22px); }
+.card.grid { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 480px) {
   .phone-frame { width: 390px; height: min(844px, calc(100dvh - 32px)); border-radius: 40px; box-shadow: 0 0 60px rgba(0, 0, 0, .5); }
 }
@@ -30,15 +35,15 @@ body {
   .label { @apply text-slate-500 text-xs font-black uppercase tracking-widest; }
   .btn { @apply flex items-center justify-center gap-2 w-full min-h-[52px] px-4 py-3 rounded-[20px] bg-navy text-white font-black text-[16px] leading-tight text-center active:scale-[.98] transition disabled:opacity-50; }
   .btn-quiet { @apply bg-white text-navy border border-surface-200 shadow-sm; }
-  .btn-red { @apply bg-rose; }
+  .btn-red { @apply bg-rose-dark; }
   .btn-amber { @apply bg-amber text-navy; }
   .btn-green { @apply bg-emerald-dark; }
   .link { @apply min-h-[44px] px-3 text-[14px] font-bold text-slate-500 underline underline-offset-4; }
   .icon-btn { @apply w-11 h-11 shrink-0 flex items-center justify-center rounded-2xl bg-surface-100 text-navy active:scale-95 transition; }
-  .chip { @apply shrink-0 min-h-[40px] px-4 rounded-[14px] border border-surface-200 bg-white text-slate-600 text-[13px] font-bold; }
+  .chip { @apply shrink-0 min-h-[44px] px-4 rounded-[14px] border border-surface-200 bg-white text-slate-600 text-[13px] font-bold; }
   .chip[aria-pressed='true'] { @apply bg-navy border-navy text-white; }
   .seg { @apply flex gap-1.5 p-1.5 rounded-[22px] bg-surface-100; }
-  .seg > button { @apply flex-1 min-w-0 min-h-[44px] rounded-[18px] text-[13px] font-bold text-slate-500 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 leading-tight; }
+  .seg > button { @apply flex-1 min-w-0 min-h-[44px] rounded-[18px] text-[13px] font-bold text-slate-600 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 leading-tight; }
   .seg > button[aria-pressed='true'] { @apply bg-white text-navy shadow; }
   .tour-ring { @apply relative z-50 ring-4 ring-amber rounded-[24px] bg-white; }
 }
@@ -54,14 +59,20 @@ body {
 .sheet::backdrop { background: rgba(15, 45, 68, .6); backdrop-filter: blur(3px); }
 .sheet[open] { animation: slideInUp .25s ease-out; }
 @media (min-width: 480px) { .sheet { max-width: 390px; margin-bottom: max(16px, calc((100dvh - 844px) / 2)); border-radius: 32px 32px 40px 40px; } }
+.sheet-inside, .sheet-inside form { grid-template-columns: minmax(0, 1fr); }
+.field-box select { width: 100%; }
 .sheet-inside { @apply px-5 pt-4 grid gap-4; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
 .sheet-top { @apply flex items-center justify-between gap-3; }
 .sheet-top h2 { @apply text-navy font-black text-[20px] leading-tight; }
 
-.toast-place { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(358px, calc(100% - 32px)); z-index: 90; pointer-events: none; }
+.toast-place { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(358px, calc(100% - 32px)); z-index: 90; pointer-events: none; }
 .toast { @apply bg-navy text-white text-sm font-semibold rounded-2xl px-4 py-3.5 shadow-2xl border border-white/10; }
 .toast-bad { @apply bg-rose-dark; }
 .problem { @apply phone-frame flex flex-col justify-center gap-4 p-6 text-center text-navy; }
+
+/* A short window, usually the keyboard: the room goes to what is being typed and chosen. */
+@media (max-height: 520px) { .tabs, .greeting, .pinned-total { display: none !important; } }
+@media (max-width: 359px) { .title { font-size: 20px; } }
 
 @keyframes slideInUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes screenIn { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -83,4 +94,7 @@ body {
   [data-print], [data-print] * { visibility: visible; }
   [data-print] { position: fixed; inset: 0 0 auto 0; box-shadow: none; }
   .phone-frame { height: auto; overflow: visible; box-shadow: none; }
+  /* A sheet on top prints alone, not over the page behind it. */
+  body:has(dialog[open] [data-print]) [data-print], body:has(dialog[open] [data-print]) [data-print] * { visibility: hidden; }
+  body:has(dialog[open] [data-print]) dialog [data-print], body:has(dialog[open] [data-print]) dialog [data-print] * { visibility: visible; }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Delete } from 'lucide-react';
+import useBack from '../hooks/useBack.js';
 import { useLanguage } from '../store/AppContext.jsx';
 import { LANGUAGES } from '../utils/text.js';
 import { buzz } from '../utils/haptics.js';
@@ -54,25 +55,32 @@ export function Toggle({ label, note, value, onChange }) {
 }
 
 // The original dark PIN pad. `onPin` returns false when the four numbers are wrong.
-export function PinPad({ title, help, onPin, onClose }) {
+export function PinPad({ title, help, error, onPin, onClose, onForgot }) {
   const { t } = useLanguage();
   const [pin, setPin] = useState('');
+  const [wrong, setWrong] = useState(false);
+  useBack(onClose);
   const press = (digit) => {
     if (pin.length >= 4) return;
     const next = pin + digit;
     setPin(next);
+    setWrong(false);
     buzz();
-    if (next.length === 4 && onPin(next) === false) setTimeout(() => setPin(''), 400);
+    if (next.length === 4 && onPin(next) === false) {
+      setWrong(true);
+      setTimeout(() => setPin(''), 400);
+    }
   };
   return (
-    <div className="absolute inset-0 z-[70] bg-navy/90 flex items-center justify-center p-5" role="dialog" aria-label={title}>
-      <div className="w-full max-w-[320px] rounded-[30px] bg-[#102B4B] border border-white/15 p-5 text-center">
+    <div className="absolute inset-0 z-[70] bg-navy/90 flex overflow-y-auto p-5" role="dialog" aria-label={title}>
+      <div className="m-auto w-full max-w-[320px] rounded-[30px] bg-[#102B4B] border border-white/15 p-5 text-center">
         <p className="text-3xl mb-2" aria-hidden="true">🔒</p>
         <h2 className="text-white font-black text-2xl">{title}</h2>
         <p className="text-blue-100 text-[14px] font-semibold mb-4">{help}</p>
         <div className="flex justify-center gap-3 mb-4" aria-label={`${pin.length}/4`}>
           {[0, 1, 2, 3].map((i) => <span key={i} className={`w-3.5 h-3.5 rounded-full ${pin.length > i ? 'bg-amber' : 'bg-white/30'}`} />)}
         </div>
+        {(wrong || error) && <p role="alert" className="text-amber text-[14px] font-bold mb-3">{error || t('set.pinWrong')}</p>}
         <div className="grid grid-cols-3 gap-2">
           {[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((key, i) => (key === '' ? <span key={i} /> : (
             <button
@@ -85,6 +93,7 @@ export function PinPad({ title, help, onPin, onClose }) {
           )))}
         </div>
         <button type="button" className="btn bg-white/15 mt-4" onClick={onClose}>{t('go.cancel')}</button>
+        {onForgot && <button type="button" className="link !text-blue-100" onClick={onForgot}>{t('set.pinForgot')}</button>}
       </div>
     </div>
   );

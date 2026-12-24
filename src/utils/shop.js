@@ -48,10 +48,14 @@ export function applySteps(shop, steps) {
   return next;
 }
 
-export const everythingAsSteps = (shop) => [
-  { list: 'business', set: shop.business },
-  ...LISTS.flatMap((list) => shop[list].map(({ id, ...set }) => ({ list, id, set }))),
-];
+// An empty profile field is never sent: it would wipe the name already saved online.
+export const everythingAsSteps = (shop) => {
+  const business = Object.fromEntries(Object.entries(shop.business).filter(([, value]) => value !== '' && value != null));
+  return [
+    ...(Object.keys(business).length ? [{ list: 'business', set: business }] : []),
+    ...LISTS.flatMap((list) => shop[list].map(({ id, ...set }) => ({ list, id, set }))),
+  ];
+};
 
 // ---- Reading saved records, including ones made by older versions ---------
 const text = (value) => String(value ?? '').trim();
@@ -161,15 +165,16 @@ export function addStock(shop, { id, qty, cost, once, supplierId }) {
   if (item && once && item.lastDelivery === once) return [];
   if (!item || !(qty > 0)) throw new ShopError('err.qty');
   const from = supplierId === undefined ? {} : { supplierId };
-  if (!cost) return [{ list: 'products', id, set: { ...from, lastDelivery: once }, add: { stock: qty } }];
+  if (!cost) return [{ list: 'products', id, set: { ...from, ...(once && { lastDelivery: once }) }, add: { stock: qty } }];
   // Mix the old and new buying price by how much of each is on the shelf.
   const old = item.costPrice ? inStock(item) : 0;
   const costPrice = round(((item.costPrice || 0) * old + cost * qty) / (old + qty));
-  return [{ list: 'products', id, set: { ...from, costPrice, lastDelivery: once }, add: { stock: qty } }];
+  return [{ list: 'products', id, set: { ...from, costPrice, ...(once && { lastDelivery: once }) }, add: { stock: qty } }];
 }
 
 // ---- Bills ----------------------------------------------------------------
-export const nextNumber = (shop) => shop.bills.reduce((top, b) => Math.max(top, b.number), 0) + 1;
+// `lastNumber` is the newest bill of an account, which may be older than the bills loaded on this phone.
+export const nextNumber = (shop) => shop.bills.reduce((top, b) => Math.max(top, b.number), shop.lastNumber || 0) + 1;
 
 const khataStep = (customerId, by, entry) => ({ list: 'customers', id: customerId, add: { due: by }, ...entry });
 
@@ -255,6 +260,26 @@ export function takePayment(shop, { id, customerId, amount: paid, method, at }) 
     { list: 'manualEntries', id, set: { type: 'Payment', amount: paid, method, customerId, description: customer.name, createdAt: at } },
     khataStep(customerId, -paid, { push: { id, type: 'payment', amount: paid, at } }),
   ];
+}
+
+// A payment typed by mistake: the money goes back on the khata and out of the register.
+export function undoPayment(shop, { customerId, id }) {
+  const customer = shop.customers.find((c) => c.id === customerId);
+  const entry = customer?.transactions.find((x) => x.id === id && x.type === 'payment');
+  if (!entry) return [];
+  return [
+    // The rules refuse deleting what is not there, and with it the whole change.
+    ...(shop.manualEntries.some((e) => e.id === id) ? [{ list: 'manualEntries', id, remove: true }] : []),
+    khataStep(customerId, entry.amount, { pull: entry }),
+  ];
+}
+
+// Only someone with a clear khata can be removed, so no money is forgotten.
+export function removeCustomer(shop, id) {
+  const customer = shop.customers.find((c) => c.id === id);
+  if (!customer) return [];
+  if (paise(customer.due)) throw new ShopError('err.hasDue', { name: customer.name, due: Math.abs(customer.due) });
+  return [{ list: 'customers', id, remove: true }];
 }
 
 // ---- Money written down by hand ---------------------------------------------

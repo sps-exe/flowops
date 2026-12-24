@@ -33,8 +33,14 @@ async function change(key, update) {
 }
 
 export const readLocalShop = (key) => change(key, (saved) => saved);
-export const deleteLocalShop = (key) => change(key, () => undefined);
-export const replaceLocalShop = (key, shop) => change(key, () => shop);
+// Other open tabs read the shop again, so none keeps showing what is gone.
+const tell = (key) => {
+  const channel = new BroadcastChannel(`oneflow-${key}`);
+  channel.postMessage('changed');
+  channel.close();
+};
+export const deleteLocalShop = (key) => change(key, () => undefined).then(() => tell(key));
+export const replaceLocalShop = (key, shop) => change(key, () => shop).then(() => tell(key));
 
 // Without storage the sample shop can still be tried. It then lives only as long as the page.
 export function openShopInMemory(firstShop, onChange) {

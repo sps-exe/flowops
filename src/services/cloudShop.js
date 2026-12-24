@@ -3,8 +3,8 @@ import {
   createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile,
 } from 'firebase/auth';
 import {
-  arrayRemove, arrayUnion, clearIndexedDbPersistence, collection, doc, increment, initializeFirestore, onSnapshot, orderBy,
-  persistentLocalCache, getDocFromCache, getDocFromServer, getDocsFromServer, persistentMultipleTabManager, query, terminate, where, writeBatch,
+  arrayRemove, arrayUnion, clearIndexedDbPersistence, collection, doc, increment, initializeFirestore, limit, onSnapshot, orderBy,
+  waitForPendingWrites, persistentLocalCache, getDocFromCache, getDocFromServer, getDocsFromServer, persistentMultipleTabManager, query, terminate, where, writeBatch,
 } from 'firebase/firestore';
 import { applySteps, emptyShop, everythingAsSteps, LISTS, readBusiness, readList, ShopError } from '../utils/shop.js';
 import { firebaseConfig } from './config.js';
@@ -26,12 +26,38 @@ export async function signUp(email, password, name) {
 }
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 
+const within = (job, ms, key = 'err.internet') => {
+  let timer;
+  const tooLong = new Promise((_, reject) => { timer = setTimeout(() => reject(new ShopError(key)), ms); });
+  return Promise.race([job, tooLong]).finally(() => clearTimeout(timer));
+};
+
+// Other tabs must let go of the offline copy, or it cannot be cleared.
+const tabs = new BroadcastChannel('oneflow-leave');
+tabs.unref?.(); // Only Node has this: it must not keep the tests running.
+tabs.onmessage = async () => {
+  await terminate(db).catch(() => {});
+  store.remove('oneflow_open');
+  globalThis.location?.reload();
+};
+
 // Leaves nothing of this shop behind for the next person who uses the phone.
 export async function leave(uid) {
+  // Clearing the phone's copy would lose anything that has not reached the server.
+  await within(waitForPendingWrites(db), 5000, 'set.signOutWait');
+  tabs.postMessage('leave');
   await signOut(auth);
   store.remove(`flowops_state_${uid}`);
   await terminate(db);
-  await clearIndexedDbPersistence(db).catch(() => {});
+  for (let i = 0; i < 10; i++) {
+    try {
+      await clearIndexedDbPersistence(db);
+      return;
+    } catch (error) {
+      console.warn(error);
+      await new Promise((resolve) => { setTimeout(resolve, 300); });
+    }
+  }
 }
 
 const BATCH = 400;
@@ -42,7 +68,9 @@ export function write(uid, steps) {
   const saves = [];
   for (let i = 0; i < steps.length; i += BATCH) {
     const batch = writeBatch(db);
-    for (const { list, id, set, add = {}, push, pull, remove } of steps.slice(i, i + BATCH)) {
+    for (const { list, id, set: given = {}, add = {}, push, pull, remove } of steps.slice(i, i + BATCH)) {
+      // Firestore refuses `undefined`, which older phone shops can hold.
+      const set = JSON.parse(JSON.stringify(given));
       if (list === 'business') {
         batch.set(doc(db, 'stores', uid), { business: set }, { merge: true });
         continue;
@@ -64,12 +92,6 @@ export function write(uid, steps) {
   return Promise.all(saves);
 }
 
-const within = (job, ms) => {
-  let timer;
-  const tooLong = new Promise((_, reject) => { timer = setTimeout(() => reject(new ShopError('err.internet')), ms); });
-  return Promise.race([job, tooLong]).finally(() => clearTimeout(timer));
-};
-
 // Asks the server itself, so a database that was never set up is found out instead of waited for.
 // A phone that already holds this shop may open it without asking.
 export const probe = (uid, ms = 8000) => within(getDocFromServer(doc(db, 'stores', uid)), ms).catch(async (error) => {
@@ -77,8 +99,6 @@ export const probe = (uid, ms = 8000) => within(getDocFromServer(doc(db, 'stores
   if (!cached?.exists()) throw error;
 });
 
-// Sends a shop that waited on this phone while the online copy was not ready.
-export const sendWaiting = (uid, shop) => within(write(uid, everythingAsSteps(shop)), 60000);
 
 // Everything online, however old. Screens only keep the last two months.
 export async function readWholeShop(uid) {
@@ -91,12 +111,26 @@ export async function moveShop(uid, shop) {
   const online = await readWholeShop(uid);
   const stranger = LISTS.some((list) => online[list].some((x) => !shop[list].some((y) => y.id === x.id)));
   if (stranger) throw new ShopError('err.otherShop');
-  await within(write(uid, everythingAsSteps(shop)), 60000);
+  await send(uid, shop, online);
+}
+
+// Register entries cannot be rewritten under the rules, so those already online are not sent again.
+const send = (uid, shop, online) => {
+  const there = new Set(online.manualEntries.map((e) => e.id));
+  return within(write(uid, everythingAsSteps(shop).filter((s) => !(s.list === 'manualEntries' && there.has(s.id)))), 60000);
+};
+
+// Sends a shop that waited on this phone while the online copy was not ready.
+export async function sendWaiting(uid, shop) {
+  const online = await readWholeShop(uid);
+  const profile = await within(getDocFromServer(doc(db, 'stores', uid)), 60000);
+  // A shop that already has a name online keeps its own profile.
+  await send(uid, readBusiness(profile.data()?.business).name ? { ...shop, business: {} } : shop, online);
 }
 
 export function openCloudShop(uid, since, { onChange, onError }) {
   let shop = emptyShop();
-  const waiting = new Set(['business', ...LISTS]);
+  const waiting = new Set(['business', 'lastNumber', ...LISTS]);
   const unsent = new Set();
   const show = () => !waiting.size && onChange(shop, unsent.size > 0);
 
@@ -115,6 +149,9 @@ export function openCloudShop(uid, since, { onChange, onError }) {
       const source = dated.includes(list) ? query(all, where('createdAt', '>=', since), orderBy('createdAt', 'desc')) : all;
       return watch(list, source, (snapshot) => readList(list, snapshot.docs.map((d) => ({ ...d.data(), id: d.id }))));
     }),
+    // Bill numbers carry on even after a long break.
+    watch('lastNumber', query(collection(db, 'stores', uid, 'bills'), orderBy('createdAt', 'desc'), limit(1)),
+      (snapshot) => Number(snapshot.docs[0]?.data().number) || 0),
   ];
 
   return {
