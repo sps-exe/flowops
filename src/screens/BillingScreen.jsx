@@ -3,12 +3,13 @@ import { ChevronRight, Lock, Minus, Plus, Search, Trash2, UserPlus, X, Zap } fro
 import Field, { number } from '../parts/Field.jsx';
 import SavedBill from '../parts/SavedBill.jsx';
 import Sheet, { Ask } from '../parts/Sheet.jsx';
+import useBack from '../hooks/useBack.js';
 import useBarcodeScanner from '../hooks/useBarcodeScanner.js';
 import { useLanguage, useShop } from '../store/AppContext.jsx';
 import { store } from '../services/store.js';
 import { buzz } from '../utils/haptics.js';
 import { readNumber, round, rupees, sum } from '../utils/money.js';
-import { addStock, gstOn, inStock, isLoose, isLow, lineTotal, newId, nextNumber, saveCustomer, savePrefs, sell, ShopError, soldCounts } from '../utils/shop.js';
+import { gstOn, inStock, isLoose, isLow, lineTotal, newId, nextNumber, saveCustomer, savePrefs, sell, ShopError, soldCounts } from '../utils/shop.js';
 
 const PAY = [['UPI', '📱'], ['Cash', '💵'], ['Khata', '📘'], ['Card', '💳']];
 // With the keyboard open there is little room, so the box being typed in moves to the top.
@@ -41,7 +42,7 @@ function OtherItem({ onAdd, onClose }) {
 }
 
 // Loose goods are sold by weight or by "20 rupees of sugar".
-function LooseAmount({ item, onAdd, onClose }) {
+export function LooseAmount({ item, onAdd, onClose }) {
   const { t, sayError } = useLanguage();
   const [worth, setWorth] = useState('');
   const save = (e) => {
@@ -68,15 +69,25 @@ function LooseAmount({ item, onAdd, onClose }) {
   );
 }
 
+function BillMade({ id, onClose }) {
+  useBack(onClose);
+  return (
+    <div className="screen screen-enter">
+      <div className="body" style={{ paddingTop: 'max(24px, env(safe-area-inset-top))' }}><SavedBill id={id} fresh onClose={onClose} /></div>
+    </div>
+  );
+}
+
 export default function BillingScreen({ tourKey, onRush, locked, onUnlock, reminder }) {
-  const { shop, act, draft, putLine, setQty, clearDraft, draftTotal, taken } = useShop();
+  const { shop, act, draft, putLine, setQty, noteDraft, clearDraft, draftTotal, taken } = useShop();
   const { t, say, sayError } = useLanguage();
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(null);
   const [savedId, setSavedId] = useState(null);
-  const [customer, setCustomer] = useState('');
   const [asking, setAsking] = useState(false);
-  const [payment, setPayment] = useState('UPI');
+  const { customer = '', payment = 'UPI' } = draft;
+  const setCustomer = (name) => noteDraft({ customer: name });
+  const setPayment = (id) => noteDraft({ payment: id });
   const [tour, setTour] = useState(() => (store.get(tourKey) ? 0 : 1));
 
   const { business, products, customers } = shop;
@@ -104,8 +115,8 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
 
   const put = (item, qty, amount) => {
     const inBill = taken[item.id] || 0;
-    if (inBill + qty > inStock(item)) {
-      setOpen({ kind: 'more', item, qty, amount, short: round(inBill + qty - item.stock, 3) });
+    if (inBill + qty > inStock(item) && !draft.lines.find((l) => l.id === item.id)?.extra) {
+      setOpen({ kind: 'more', item, qty, amount });
       return;
     }
     buzz();
@@ -129,11 +140,11 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
     else say(t('pos.noBarcode', { code }));
   });
 
-  const haveMore = async () => {
-    const { item, qty, amount, short } = open;
+  const haveMore = () => {
+    const { item, qty, amount } = open;
     setOpen(null);
-    if (!await act((latest) => addStock(latest, { id: item.id, qty: short }))) return;
-    putLine({ id: item.id, name: item.name, unit: item.unit, price: item.price, qty, total: amount });
+    setSearch('');
+    putLine({ id: item.id, name: item.name, unit: item.unit, price: item.price, qty, total: amount, extra: true });
   };
 
   const make = async () => {
@@ -153,18 +164,12 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
     if (!saved) return null;
     buzz(40);
     clearDraft();
-    setCustomer('');
     setAsking(false);
-    setPayment('UPI');
     return setSavedId(id);
   };
 
   if (savedId && shop.bills.some((b) => b.id === savedId)) {
-    return (
-      <div className="screen screen-enter">
-        <div className="body" style={{ paddingTop: 'max(24px, env(safe-area-inset-top))' }}><SavedBill id={savedId} fresh onClose={() => setSavedId(null)} /></div>
-      </div>
-    );
+    return <BillMade id={savedId} onClose={() => setSavedId(null)} />;
   }
 
   const matches = customer.trim() ? customers.filter((c) => c.name.toLowerCase().includes(customer.trim().toLowerCase()) && c.name !== customer).slice(0, 3) : [];
@@ -221,7 +226,13 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
         <div className={tour === 1 ? 'tour-ring' : ''} onFocus={toTop}>
           <div className="field-box !bg-white !rounded-[24px] shadow-sm">
             <Search size={18} className="text-slate-500" />
-            <input type="search" aria-label={t('pos.search')} placeholder={t('pos.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input type="search" aria-label={t('pos.search')} placeholder={t('pos.search')} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              const hit = products.find((p) => p.barcode && p.barcode === search.trim()) || (found.length === 1 && found[0]);
+              if (!hit) return;
+              e.preventDefault();
+              pick(hit);
+            }} />
           </div>
         </div>
         {words && (

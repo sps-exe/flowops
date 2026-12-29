@@ -54,16 +54,34 @@ function NewPin({ onPin, onClose }) {
   const { t } = useLanguage();
   const [first, setFirst] = useState('');
   const [missed, setMissed] = useState(false);
+  const [done, setDone] = useState('');
+  const [word, setWord] = useState('');
+  const { user } = useShop();
   const typed = (pin) => {
     if (!first) {
       setMissed(false);
       setFirst(pin);
-    } else if (pin === first) onPin(pin);
+    } else if (pin === first) {
+      // An account owner proves it with the password. Without one, a word the helper has not seen.
+      if (user) onPin(pin);
+      else setDone(pin);
+    }
     else {
       setMissed(true);
       setFirst('');
     }
   };
+  if (done) {
+    return (
+      <Sheet title={t('set.word')} onClose={onClose}>
+        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (word.trim()) onPin(done, word.trim()); }}>
+          <p className="text-slate-600">{t('set.wordHelp')}</p>
+          <Field label={t('set.word')} value={word} onChange={(e) => setWord(e.target.value)} maxLength={40} autoComplete="off" autoFocus />
+          <button type="submit" className="btn" disabled={!word.trim()}>{t('set.lock')}</button>
+        </form>
+      </Sheet>
+    );
+  }
   return <PinPad key={first ? 'again' : 'new'} title={t(first ? 'set.pinAgain' : 'set.pinNew')} help={t('set.accessNote')} error={missed ? t('set.pinNoMatch') : ''} onPin={typed} onClose={onClose} />;
 }
 
@@ -227,7 +245,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
       </div>
 
       {open?.kind === 'profile' && <EditProfile onClose={close} />}
-      {open?.kind === 'lock' && <NewPin onClose={close} onPin={(pin) => { close(); onLock(pin); }} />}
+      {open?.kind === 'lock' && <NewPin onClose={close} onPin={(pin, word) => { close(); onLock(pin, word); }} />}
       {open?.kind === 'out' && <Ask question={t('set.signOutAsk')} onYes={signOut} onClose={close} />}
       {open?.kind === 'reset' && <Ask question={t('set.resetAsk')} onYes={reset} onClose={close} />}
       {open?.kind === 'restore' && <Ask question={t('set.restoreAsk', { items: open.shop.products.length, bills: open.shop.bills.length, people: open.shop.customers.length })} onYes={() => { close(); replace(open.shop, 'set.restored'); }} onClose={close} />}

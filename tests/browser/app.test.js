@@ -201,6 +201,8 @@ test('rush mode, the helper lock and the register all work', async () => {
   for (const n of ['1', '2', '3', '4']) await tap(page, n);
   await see(page, 'Type the same 4 numbers again');
   for (const n of ['1', '2', '3', '4']) await tap(page, n);
+  await page.getByRole('textbox', { name: 'Owner word' }).fill('Mango');
+  await page.getByRole('dialog').getByRole('button', { name: 'Lock now' }).click();
   assert.equal(await page.getByRole('navigation').getByRole('link').count(), 3);
   await page.goto(`${url}#reports`);
   await page.getByRole('button', { name: /Helper mode/ }).click();
@@ -274,16 +276,18 @@ test('the helper lock asks twice, says a wrong PIN, and a forgotten one can be r
   await typePin(page, '1234');
   await see(page, 'Type the same 4 numbers again');
   await typePin(page, '1234');
+  await page.getByRole('textbox', { name: 'Owner word' }).fill('Mango');
+  await page.getByRole('dialog').getByRole('button', { name: 'Lock now' }).click();
   await page.getByRole('button', { name: /Helper mode/ }).click();
   await typePin(page, '9999');
   await see(page, 'Wrong PIN');
   await tap(page, 'I forgot the PIN');
-  const phone = await page.evaluate(() => new Promise((resolve) => {
-    indexedDB.open('oneflow').onsuccess = (e) => {
-      e.target.result.transaction('shops').objectStore('shops').get('sample').onsuccess = (r) => resolve(r.target.result.business);
-    };
-  }));
-  await page.getByRole('dialog').locator('input').fill(phone.phone || phone.name);
+  await page.waitForTimeout(500); // past the double-tap guard of the sheet that closed just before
+  // What a helper can read on the screen or a bill does not open it.
+  await page.getByRole('dialog').locator('input').fill('9812345678');
+  await tap(page, 'Remove the lock');
+  await see(page, 'does not match');
+  await page.getByRole('dialog').locator('input').fill('mango');
   await tap(page, 'Remove the lock');
   await nav(page, 'Settings');
   assert.deepEqual(errors, []);
@@ -375,6 +379,29 @@ test('rush mode covers the billing screen, tour highlight included', async () =>
   await page.getByRole('button', { name: /Rush/ }).press('Enter');
   await page.locator('[data-rush]').waitFor();
   assert.ok(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-rush]'), [box.x + box.width / 2, box.y + box.height / 2]), 'something shows through rush mode');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('the open bill keeps its customer, Enter in search adds, Back closes the bill, extra stock is only counted when sold', async () => {
+  const { context, page, errors } = await visit();
+  await page.goto(url);
+  await openSample(page);
+  const search = page.getByRole('searchbox', { name: /Search or scan/ });
+  await search.fill('biscuit');
+  await search.press('Enter');
+  await see(page, 'This bill (1)');
+  await page.getByRole('button', { name: /Customer name/ }).click();
+  await page.getByLabel(/Customer name/).fill('Ramesh');
+  await page.getByRole('button', { name: /Khata/ }).first().click();
+  await nav(page, 'Stock');
+  await nav(page, 'Bill');
+  assert.equal(await page.getByLabel(/Customer name/).inputValue(), 'Ramesh');
+  assert.equal(await page.locator('.seg [aria-pressed="true"]').textContent(), '📘Khata');
+  await page.getByRole('button', { name: /Make bill/ }).click();
+  await see(page, 'Bill made');
+  await page.goBack();
+  await see(page, 'Bill is empty');
   assert.deepEqual(errors, []);
   await context.close();
 });

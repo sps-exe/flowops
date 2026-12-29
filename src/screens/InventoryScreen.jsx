@@ -171,7 +171,7 @@ function More({ onClose }) {
       Object.assign(result, counts);
       return steps;
     });
-    if (saved) say([t('stock.itemsDone', result), result.barcodes && t('stock.barcodes', { n: result.barcodes })].filter(Boolean).join(' '), true);
+    if (saved) say([t('stock.itemsDone', { ...result, n: result.saved }), result.barcodes && t('stock.barcodes', { n: result.barcodes })].filter(Boolean).join(' '), true);
   };
 
   return (

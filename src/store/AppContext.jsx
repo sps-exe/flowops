@@ -165,7 +165,7 @@ export function ShopProvider({ kind, user, cloud, localKey, onCloudFail, childre
     const same = line.id && old.lines.find((l) => l.id === line.id);
     if (!same) return { ...old, lines: [...old.lines, { key: line.id || newId(), ...line }] };
     const total = same.total || line.total ? round((same.total ?? same.price * same.qty) + (line.total ?? line.price * line.qty)) : undefined;
-    return { ...old, lines: old.lines.map((l) => (l === same ? { ...l, qty: round(l.qty + line.qty, 3), total } : l)) };
+    return { ...old, lines: old.lines.map((l) => (l === same ? { ...l, qty: round(l.qty + line.qty, 3), total, ...(line.extra && { extra: true }) } : l)) };
   });
 
   const setQty = (lineKey, qty, total) => setDraft((old) => ({
@@ -179,6 +179,7 @@ export function ShopProvider({ kind, user, cloud, localKey, onCloudFail, childre
   const value = {
     kind, shop, act, user, cloud, since, setSince, localKey,
     draft: { ...draft, lines }, putLine, setQty,
+    noteDraft: (patch) => setDraft((old) => ({ ...old, ...patch })),
     clearDraft: () => setDraft(emptyDraft()),
     draftTotal: billTotal(lines),
     taken: Object.fromEntries(lines.filter((l) => l.id).map((l) => [l.id, l.qty])),

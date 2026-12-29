@@ -194,8 +194,10 @@ export function sell(shop, { id, lines, payment, customerId, at, withGst }) {
     }
     const p = shop.products.find((x) => x.id === line.id);
     if (!p) throw new ShopError('err.gone', { name: line.name });
-    if (line.qty > inStock(p)) throw new ShopError('err.stock', { name: p.name, left: inStock(p), unit: p.unit });
-    return { id: p.id, name: p.name, unit: p.unit, qty: line.qty, price: line.price, total: lineTotal(line), costPrice: p.costPrice };
+    if (line.qty > inStock(p) && !line.extra) throw new ShopError('err.stock', { name: p.name, left: inStock(p), unit: p.unit });
+    // `extra`: more than the shelf count, so the count stops at zero and cancelling gives back only what was taken.
+    const extra = round(Math.max(0, line.qty - inStock(p)), 3);
+    return { id: p.id, name: p.name, unit: p.unit, qty: line.qty, price: line.price, total: lineTotal(line), costPrice: p.costPrice, ...(extra && { extra }) };
   });
   const customer = shop.customers.find((c) => c.id === customerId);
   if (payment === 'Khata' && !customer) throw new ShopError('err.who');
@@ -209,7 +211,7 @@ export function sell(shop, { id, lines, payment, customerId, at, withGst }) {
   };
   return [
     { list: 'bills', id, set: bill },
-    ...items.filter((i) => i.id).map((i) => ({ list: 'products', id: i.id, add: { stock: -i.qty } })),
+    ...items.filter((i) => i.id).map((i) => ({ list: 'products', id: i.id, add: { stock: -round(i.qty - (i.extra || 0), 3) } })),
     ...(payment === 'Khata'
       ? [khataStep(customer.id, total, { push: { id, type: 'credit', amount: total, at, number: bill.number } })]
       : []),
@@ -226,7 +228,7 @@ export function cancelBill(shop, id) {
     { list: 'bills', id, remove: true },
     ...bill.items
       .filter((i) => shop.products.some((p) => p.id === String(i.id)))
-      .map((i) => ({ list: 'products', id: String(i.id), add: { stock: i.qty } })),
+      .map((i) => ({ list: 'products', id: String(i.id), add: { stock: round(i.qty - (i.extra || 0), 3) } })),
     ...(customer ? [khataStep(customer.id, -bill.total, entry ? { pull: entry } : {})] : []),
   ];
 }

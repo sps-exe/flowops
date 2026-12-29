@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Check, Minus, Plus, Search, X, Zap } from 'lucide-react';
 import { useLanguage, useShop } from '../store/AppContext.jsx';
+import { LooseAmount } from './BillingScreen.jsx';
 import { when } from '../parts/SavedBill.jsx';
 import { dayKey } from '../utils/dates.js';
 import useBack from '../hooks/useBack.js';
 import useBarcodeScanner from '../hooks/useBarcodeScanner.js';
 import { buzz } from '../utils/haptics.js';
 import { rupees, sum } from '../utils/money.js';
-import { billTotal, gstOn, inStock, isLow, newId, salesByItem, sell } from '../utils/shop.js';
+import { billTotal, gstOn, inStock, isLoose, isLow, lineTotal, newId, salesByItem, sell } from '../utils/shop.js';
 
 const DARK = { background: '#0B1C2E' };
 
@@ -19,6 +20,9 @@ function QuickBill({ code, onClose, onCharge }) {
   useBack(onClose);
   const [payment, setPayment] = useState('Cash');
   const [search, setSearch] = useState('');
+  const [loose, setLoose] = useState(null);
+  // Rupees asked for ("20 rupees of sugar"), kept so the line costs exactly that.
+  const [worth, setWorth] = useState({});
   const [category, setCategory] = useState('');
   // One bill id, so a double tap on the charge button saves one bill.
   const [id] = useState(newId);
@@ -30,20 +34,30 @@ function QuickBill({ code, onClose, onCharge }) {
   const words = search.trim().toLowerCase();
   const shown = words ? available.filter((p) => p.name.toLowerCase().includes(words)) : category ? available.filter((p) => p.category === category) : top;
 
-  const lines = shop.products.filter((p) => cart[p.id]).map((p) => ({ id: p.id, name: p.name, unit: p.unit, price: p.price, qty: cart[p.id] }));
+  const lines = shop.products.filter((p) => cart[p.id]).map((p) => ({ id: p.id, name: p.name, unit: p.unit, price: p.price, qty: cart[p.id], total: worth[p.id] }));
   const withGst = shop.business.gstOn === 'on';
   const subtotal = billTotal(lines);
   const total = sum([subtotal, withGst && lines.length ? gstOn(subtotal) : 0]);
-  const count = lines.length ? sum(lines.map((l) => l.qty)) : 0;
+  const count = lines.length ? sum(lines.map((l) => (isLoose(l.unit) ? 1 : l.qty))) : 0;
   const change = (p, by) => {
     buzz();
     setCart((old) => ({ ...old, [p.id]: Math.max(0, Math.min(inStock(p), (old[p.id] || 0) + by)) }));
   };
 
+  const pick = (p) => (isLoose(p.unit) ? setLoose(p) : change(p, 1));
+  const addLoose = (qty, amount) => {
+    const before = cart[loose.id] || 0;
+    const fits = before + qty <= inStock(loose);
+    setWorth((old) => ({ ...old, [loose.id]: fits && amount ? sum([before ? old[loose.id] ?? loose.price * before : 0, amount]) : undefined }));
+    change(loose, qty);
+    setLoose(null);
+  };
+
   useBarcodeScanner((barcode) => {
     const item = scanned(barcode);
-    if (item) change(item, 1);
-    else say(t('pos.noBarcode', { code: barcode }));
+    const known = shop.products.find((p) => p.barcode === barcode);
+    if (item) pick(item);
+    else say(known ? t('pos.soldOut', { name: known.name }) : t('pos.noBarcode', { code: barcode }));
   }, true);
 
   return (
@@ -68,7 +82,7 @@ function QuickBill({ code, onClose, onCharge }) {
       <div className="flex-1 min-h-0 overflow-y-auto scroll-hidden px-5 pb-3">
         <div className="grid grid-cols-2 gap-2.5">
           {shown.map((p) => (
-            <button key={p.id} type="button" aria-label={p.name} className={`relative rounded-[20px] p-3 text-left border ${cart[p.id] ? 'bg-amber/20 border-amber' : 'bg-white/10 border-white/10'}`} onClick={() => change(p, 1)}>
+            <button key={p.id} type="button" aria-label={p.name} className={`relative rounded-[20px] p-3 text-left border ${cart[p.id] ? 'bg-amber/20 border-amber' : 'bg-white/10 border-white/10'}`} onClick={() => pick(p)}>
               {cart[p.id] > 0 && <span className="absolute -top-1 -right-1 min-w-[24px] h-6 px-1 rounded-full bg-amber text-navy text-[12px] font-black flex items-center justify-center">{cart[p.id]}</span>}
               <span className="block text-white font-bold text-[14px] leading-tight line-clamp-2">{p.name}</span>
               <span className="block text-white/60 text-[12px]">{t('stock.remaining', { left: t.qty(inStock(p), p.unit) })}</span>
@@ -82,10 +96,19 @@ function QuickBill({ code, onClose, onCharge }) {
               const p = shop.products.find((x) => x.id === l.id);
               return (
                 <div key={l.id} className="rounded-2xl bg-white/10 px-3 py-2 flex items-center gap-2">
-                  <span className="flex-1 min-w-0"><b className="block text-white text-[14px] truncate">{l.name}</b><b className="text-amber text-[13px]">{rupees(l.price * l.qty)}</b></span>
-                  <button type="button" className="icon-btn !bg-white/10 !text-white" aria-label={t('go.less', l)} onClick={() => change(p, -1)}><Minus size={16} /></button>
-                  <b className="text-white w-7 text-center">{l.qty}</b>
-                  <button type="button" className="icon-btn !bg-amber !text-navy" aria-label={t('go.more', l)} onClick={() => change(p, 1)}><Plus size={16} /></button>
+                  <span className="flex-1 min-w-0"><b className="block text-white text-[14px] truncate">{l.name}</b><b className="text-amber text-[13px]">{rupees(lineTotal(l))}</b></span>
+                  {isLoose(l.unit) ? (
+                    <>
+                      <b className="text-white">{t.qty(l.qty, l.unit)}</b>
+                      <button type="button" className="icon-btn !bg-white/10 !text-white" aria-label={t('go.remove', l)} onClick={() => { setWorth((old) => ({ ...old, [p.id]: undefined })); change(p, -l.qty); }}><X size={16} /></button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="icon-btn !bg-white/10 !text-white" aria-label={t('go.less', l)} onClick={() => change(p, -1)}><Minus size={16} /></button>
+                      <b className="text-white w-7 text-center">{l.qty}</b>
+                      <button type="button" className="icon-btn !bg-amber !text-navy" aria-label={t('go.more', l)} onClick={() => change(p, 1)}><Plus size={16} /></button>
+                    </>
+                  )}
                 </div>
               );
             })}
@@ -102,6 +125,7 @@ function QuickBill({ code, onClose, onCharge }) {
           {lines.length ? <><Check size={20} />{t('rush.charge', { amount: rupees(total), n: count })}</> : t('rush.pick')}
         </button>
       </div>
+      {loose && <LooseAmount item={loose} onClose={() => setLoose(null)} onAdd={addLoose} />}
     </div>
   );
 }
