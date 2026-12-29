@@ -102,7 +102,8 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
   const [open, setOpen] = useState(null);
   const close = () => setOpen(null);
   const { business } = shop;
-  const prefs = (set) => act(() => savePrefs(set));
+  const prefs = async (set, message) => { if (await act(() => savePrefs(set))) say(message); };
+  const turned = (on, label) => t(on ? 'said.on' : 'said.off', { name: t(label) });
   const peak = busiestHour(shop);
   const storageKey = localKey || kind;
 
@@ -112,6 +113,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
     try {
       const all = user && !localKey ? { ...shop, ...await cloud.readWholeShop(user.uid) } : shop;
       download(`oneflow-${dayKey()}.json`, JSON.stringify({ app: 'OneFlow', shop: all }), 'application/json');
+      say(t('said.download'));
     } catch (error) {
       sayError(error);
     }
@@ -158,6 +160,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
     try {
       const old = JSON.parse(oldRecords);
       download(`oneflow-old-version-${dayKey()}.json`, JSON.stringify({ app: 'OneFlow', shop: readShop({ ...old, bills: old.recentBills }) }), 'application/json');
+      say(t('said.download'));
     } catch (error) {
       sayError(error);
     }
@@ -206,9 +209,9 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
         </Card>
 
         <Card icon={Bell} title={t('set.alerts')}>
-          <Toggle label={t('set.lowAlerts')} note={t('set.lowAlertsNote')} value={business.lowAlerts !== 'off'} onChange={(on) => prefs({ lowAlerts: on ? '' : 'off' })} />
-          <TimeSwitch label={t('set.eod')} value={business.eodTime} fallback="21:00" onChange={(eodTime) => { askNotify(); prefs({ eodTime }); }} />
-          <TimeSwitch label={t('set.autoRush')} value={business.rushTime} fallback="10:00" onChange={(rushTime) => prefs({ rushTime })} />
+          <Toggle label={t('set.lowAlerts')} note={t('set.lowAlertsNote')} value={business.lowAlerts !== 'off'} onChange={(on) => prefs({ lowAlerts: on ? '' : 'off' }, turned(on, 'set.lowAlerts'))} />
+          <TimeSwitch label={t('set.eod')} value={business.eodTime} fallback="21:00" onChange={(eodTime) => { askNotify(); prefs({ eodTime }, turned(eodTime, 'set.eod')); }} />
+          <TimeSwitch label={t('set.autoRush')} value={business.rushTime} fallback="10:00" onChange={(rushTime) => prefs({ rushTime }, turned(rushTime, 'set.autoRush'))} />
           <p className="text-slate-500 text-[12px]">{t('set.openOnly')}</p>
           <p className="flex justify-between gap-3 text-[14px] text-navy font-bold"><span>⏰ {t('set.peak')}</span><span className="text-right">{peak === null ? t('set.peakNone') : `${when(new Date(2000, 0, 1, peak), language, { hour: 'numeric' })} – ${when(new Date(2000, 0, 1, peak + 1), language, { hour: 'numeric' })}`}</span></p>
         </Card>

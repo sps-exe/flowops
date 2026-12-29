@@ -46,9 +46,15 @@ export function LanguageProvider({ children }) {
 
   useEffect(() => {
     if (!toast) return undefined;
-    const timer = setTimeout(() => setToast(null), toast.bad ? 7000 : 3500);
+    const timer = setTimeout(() => setToast(null), toast.bad ? 4500 : 3500);
     return () => clearTimeout(timer);
   }, [toast]);
+  // A complaint belongs to the page it was made on.
+  useEffect(() => {
+    const leave = () => setToast((old) => (old?.bad ? null : old));
+    window.addEventListener('hashchange', leave);
+    return () => window.removeEventListener('hashchange', leave);
+  }, []);
 
   const value = useMemo(() => {
     const t = translator(language);
@@ -70,7 +76,7 @@ export function LanguageProvider({ children }) {
     };
   }, [language]);
 
-  const note = toast && <div className="toast-place"><p className={toast.bad ? 'toast toast-bad' : 'toast'}>{toast.message}</p></div>;
+  const note = toast && <div className="toast-place"><button type="button" className={toast.bad ? 'toast toast-bad' : 'toast'} onClick={() => setToast(null)}>{toast.message}</button></div>;
   const sheet = toast?.here && [...document.querySelectorAll('dialog[open]')].at(-1);
 
   return (

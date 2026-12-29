@@ -72,11 +72,11 @@ export function PinPad({ title, help, error, onPin, onClose, onForgot }) {
     }
   };
   return (
-    <div className="absolute inset-0 z-[70] bg-navy/90 flex overflow-y-auto p-5" role="dialog" aria-label={title}>
-      <div className="m-auto w-full max-w-[320px] rounded-[30px] bg-[#102B4B] border border-white/15 p-5 text-center">
-        <p className="text-3xl mb-2" aria-hidden="true">🔒</p>
+    <div className="pinpad absolute inset-0 z-[70] bg-navy/90 flex overflow-y-auto p-5" role="dialog" aria-label={title}>
+      <div className="pinpad-box m-auto w-full max-w-[320px] rounded-[30px] bg-[#102B4B] border border-white/15 p-5 text-center">
+        <p className="pinpad-lock text-3xl mb-2" aria-hidden="true">🔒</p>
         <h2 className="text-white font-black text-2xl">{title}</h2>
-        <p className="text-blue-100 text-[14px] font-semibold mb-4">{help}</p>
+        <p className="pinpad-help text-blue-100 text-[14px] font-semibold mb-4">{help}</p>
         <div className="flex justify-center gap-3 mb-4" aria-label={`${pin.length}/4`}>
           {[0, 1, 2, 3].map((i) => <span key={i} className={`w-3.5 h-3.5 rounded-full ${pin.length > i ? 'bg-amber' : 'bg-white/30'}`} />)}
         </div>
@@ -85,7 +85,7 @@ export function PinPad({ title, help, error, onPin, onClose, onForgot }) {
           {[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((key, i) => (key === '' ? <span key={i} /> : (
             <button
               key={i} type="button" aria-label={key === '⌫' ? t('set.delete') : undefined}
-              className="min-h-[56px] rounded-2xl bg-white/10 text-white text-xl font-black active:bg-white/25 flex items-center justify-center"
+              className="pin-key min-h-[56px] rounded-2xl bg-white/10 text-white text-xl font-black active:bg-white/25 flex items-center justify-center"
               onClick={() => (key === '⌫' ? setPin(pin.slice(0, -1)) : press(String(key)))}
             >
               {key === '⌫' ? <Delete size={22} /> : key}

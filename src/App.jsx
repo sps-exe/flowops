@@ -3,6 +3,7 @@ import { BarChart2, BookOpen, Package, Receipt, Settings } from 'lucide-react';
 import Field, { number } from './parts/Field.jsx';
 import { Guard } from './parts/Problem.jsx';
 import Sheet from './parts/Sheet.jsx';
+import Stage from './parts/Stage.jsx';
 import { PinPad } from './parts/ui.jsx';
 import useHash from './hooks/useHash.js';
 import { explain } from './utils/errors.js';
@@ -101,6 +102,8 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
       const at = business.rushTime;
       const flag = `${lockKey}_rush`;
       if (!at || time < at || time >= later(at, 2) || store.get(flag) === dayKey()) return;
+      // A sheet, the PIN pad or the tour is open: Rush would come up behind or over it. Looks again in 20 s.
+      if (document.querySelector('dialog[open], [role=dialog]')) return;
       store.set(flag, dayKey());
       setRush(Date.now());
     };
@@ -177,7 +180,7 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
           />
         )}
       </div>
-      <nav className="tabs shrink-0 flex bg-white border-t border-surface-200 px-1" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <nav className="tabs shrink-0 flex bg-[#FFFDF8] border-t border-surface-200 px-1" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {TABS.filter(([tab]) => !locked || !hidden.includes(tab)).map(([tab, label, icon]) => {
           const Icon = icon;
           const active = screen === tab || (tab === 'reports' && screen === 'manual');
@@ -288,6 +291,7 @@ function useOnlineCopy(account, say, t) {
 function UpdateNote() {
   const { t } = useLanguage();
   const [worker, setWorker] = useState(null);
+  const [hidden, setHidden] = useState(false);
   useEffect(() => {
     if (!import.meta.env.PROD || !navigator.serviceWorker) return undefined;
     let registration;
@@ -303,15 +307,16 @@ function UpdateNote() {
     return () => document.removeEventListener('visibilitychange', check);
   }, []);
 
-  if (!worker) return null;
+  if (!worker || hidden) return null;
   const update = () => {
     navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
     worker.postMessage('update');
   };
   return (
-    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[95] w-[min(360px,calc(100%-24px))] flex items-center justify-between gap-3 rounded-2xl bg-navy text-white px-4 py-2 shadow-2xl">
-      <span className="text-sm font-bold">{t('update.ready')}</span>
+    <div className="update-note fixed top-3 left-1/2 -translate-x-1/2 z-[95] w-[min(360px,calc(100%-24px))] flex items-center justify-between gap-2 rounded-2xl bg-navy text-white pl-4 pr-2 py-2 shadow-2xl">
+      <span className="flex-1 min-w-0 text-sm font-bold">{t('update.ready')}</span>
       <button type="button" className="btn btn-amber !w-auto !min-h-[44px]" onClick={update}>{t('update.now')}</button>
+      <button type="button" className="icon-btn !bg-white/10 !text-white" aria-label={t('go.close')} onClick={() => setHidden(true)}>✕</button>
     </div>
   );
 }
@@ -379,7 +384,7 @@ function Street() {
     );
   }
 
-  return <>{page}<UpdateNote /></>;
+  return <>{page}<UpdateNote /><Stage /></>;
 }
 
 export default function App() {

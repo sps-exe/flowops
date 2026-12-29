@@ -88,13 +88,14 @@ export default function AuthScreen({ start = 'register', moving, onDone, onBack,
   return (
     <main className="phone-frame screen-enter">
       <div className="h-full overflow-y-auto scroll-hidden bg-navy flex flex-col">
-        <div className="relative shrink-0 flex flex-col items-center px-6 pb-5 text-white" style={{ paddingTop: 'max(32px, calc(env(safe-area-inset-top) + 16px))' }}>
-          <button type="button" className="icon-btn absolute left-4 bg-white/10 text-white" style={{ top: 'max(16px, env(safe-area-inset-top))' }} onClick={onBack} aria-label={t('go.back')}><ArrowLeft size={20} /></button>
+        <span className="awning awning-dark" aria-hidden="true" />
+        <div className="relative shrink-0 flex flex-col items-center px-6 pb-5 text-white" style={{ paddingTop: 16 }}>
+          <button type="button" className="icon-btn absolute left-4 bg-white/10 text-white" style={{ top: 12 }} onClick={onBack} aria-label={t('go.back')}><ArrowLeft size={20} /></button>
           <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center mb-3"><Zap size={28} className="text-navy" /></div>
           <h1 className="text-3xl font-black">OneFlow</h1>
           <p className="text-blue-100 text-sm font-medium">{t('app.tagline')}</p>
         </div>
-        <div className="flex-1 bg-white rounded-t-[32px] px-5 pt-5 pb-8 space-y-4">
+        <div className="flex-1 bg-surface-50 rounded-t-[32px] px-5 pt-5 pb-8 space-y-4">
           {!moving && (
             <div className="seg">
               <button type="button" aria-pressed={!isNew} onClick={() => { setIsNew(false); setNote(null); }}>{t('auth.login')}</button>

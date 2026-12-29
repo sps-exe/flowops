@@ -3,6 +3,7 @@ import { ClipboardList, MessageCircle, NotebookPen, Printer, ReceiptText } from 
 import Field, { number } from '../parts/Field.jsx';
 import SavedBill, { when } from '../parts/SavedBill.jsx';
 import Sheet from '../parts/Sheet.jsx';
+import Amt from '../parts/Amt.jsx';
 import { Head } from '../parts/ui.jsx';
 import { useLanguage, useShop } from '../store/AppContext.jsx';
 import { addDays, dayKey, periodOf } from '../utils/dates.js';
@@ -24,12 +25,15 @@ export const summaryText = (business, r, label, t) => [
 
 function Goal({ goal, onClose }) {
   const { act } = useShop();
-  const { t, sayError } = useLanguage();
+  const { t, say, sayError } = useLanguage();
   const [value, setValue] = useState(goal || '');
   const save = async (e) => {
     e.preventDefault();
     if (value.trim() && !readNumber(value)) return sayError(new ShopError('err.amount'));
-    if (await act(() => savePrefs({ goal: value.trim() ? String(readNumber(value)) : '' }))) onClose();
+    if (await act(() => savePrefs({ goal: value.trim() ? String(readNumber(value)) : '' }))) {
+      say(t(value.trim() ? 'said.goal' : 'said.goalOff'));
+      onClose();
+    }
     return null;
   };
   return (
@@ -44,7 +48,7 @@ function Goal({ goal, onClose }) {
 
 export default function ReportsScreen() {
   const { shop, act, since, setSince } = useShop();
-  const { t, language } = useLanguage();
+  const { t, language, say } = useLanguage();
   const [kind, setKind] = useState('day');
   const [date, setDate] = useState(() => new Date());
   const [open, setOpen] = useState(null);
@@ -83,29 +87,29 @@ export default function ReportsScreen() {
           <p className="hidden print:block font-black text-xl">{shop.business.name} · {label}</p>
           <div className="rounded-[28px] bg-navy text-white p-5">
             <p className="flex justify-between text-blue-100 text-xs font-black uppercase tracking-widest"><span>{t('day.profit')}</span>{today && <span className="text-amber">● {t('day.live')}</span>}</p>
-            <p className="font-black big">{rupees(r.profit)}</p>
+            <p className="font-black big"><Amt n={r.profit} /></p>
             {r.unknownCost > 0 && <p className="text-blue-100 text-[12px]">{t('day.unknown', { amount: rupees(r.unknownCost) })}</p>}
           </div>
           {kind === 'day' && (goal ? (
             <button type="button" className="card w-full text-left" onClick={() => setOpen({ kind: 'goal' })}>
-              <span className="flex justify-between text-navy font-bold text-[14px]"><span>🎯 {t('day.goal')}</span><span>{Math.round((r.sales / goal) * 100)}%</span></span>
+              <span className="flex justify-between text-navy font-bold text-[14px]"><span>🎯 {t('day.goal')}</span><span>{r.sales > goal ? '100%+' : `${Math.round((r.sales / goal) * 100)}%`}</span></span>
               <span className="block h-3 rounded-full bg-surface-100 overflow-hidden my-2"><span className="block h-full bg-emerald" style={{ width: `${Math.min(100, (r.sales / goal) * 100)}%` }} /></span>
               <span className="text-slate-500 text-[13px]">{r.sales >= goal ? t('day.goalDone') : t('day.goalOf', { sold: rupees(r.sales), goal: rupees(goal) })}</span>
             </button>
           ) : <button type="button" className="btn btn-quiet" onClick={() => setOpen({ kind: 'goal' })}>🎯 {t('day.setGoal')}</button>)}
           <div className="grid grid-cols-2 gap-3">
-            {[['day.sales', rupees(r.sales), 'text-emerald-dark'], ['day.bills', r.bills.length, 'text-navy'], ['day.spent', rupees(r.spent), 'text-rose-dark'], ['day.margin', r.margin === null ? '—' : `${r.margin}%`, 'text-amber-dark']].map(([key, value, tone]) => (
+            {[['day.sales', <Amt key="s" n={r.sales} />, 'text-emerald-dark'], ['day.bills', r.bills.length, 'text-navy'], ['day.spent', <Amt key="x" n={r.spent} />, 'text-rose-dark'], ['day.margin', r.margin === null ? '—' : `${r.margin}%`, 'text-amber-dark']].map(([key, value, tone]) => (
               <div key={key} className="card min-w-0"><p className="label">{t(key)}</p><p className={`font-black mid ${tone}`}>{value}</p></div>
             ))}
           </div>
-          <div className="card"><p className="flex justify-between font-black text-navy"><span>💵 {t('day.box')}</span><span>{rupees(r.cash)}</span></p><p className="text-slate-500 text-[12px]">{t('day.boxNote')}</p></div>
+          <div className="card"><p className="flex justify-between font-black text-navy"><span className="min-w-0">💵 {t('day.box')}</span><Amt n={r.cash} /></p><p className="text-slate-500 text-[12px]">{t('day.boxNote')}</p></div>
           <div className="card space-y-3">
             <p className="label">{t('day.how')}</p>
             {PAYMENTS.map((p) => {
               const share = paid ? Math.round((r.paidBy[p] / paid) * 100) : 0;
               return (
                 <div key={p}>
-                  <p className="flex justify-between text-[14px] font-bold text-navy"><span>{t(`pay.${p}`)}</span><span>{share}% ({rupees(r.paidBy[p])})</span></p>
+                  <p className="flex justify-between text-[14px] font-bold text-navy"><span>{t(`pay.${p}`)}</span><span>{share}% (<Amt n={r.paidBy[p]} />)</span></p>
                   <div className="h-2.5 rounded-full bg-surface-100 overflow-hidden mt-1"><div className={`h-full ${COLOR[p]}`} style={{ width: `${share}%` }} /></div>
                 </div>
               );
@@ -118,7 +122,7 @@ export default function ReportsScreen() {
                 <div key={row.name} className="flex items-center gap-3">
                   <span className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center font-black text-[13px] ${i ? 'bg-surface-100 text-navy' : 'bg-amber text-navy'}`}>{i + 1}</span>
                   <span className="flex-1 min-w-0"><b className="block text-navy text-[14px]">{row.name}</b><span className="text-slate-500 text-[12px]">{t('day.sold', { qty: row.unit ? t.qty(row.qty, row.unit) : row.qty })}</span></span>
-                  <b className="text-navy">{rupees(row.amount)}</b>
+                  <b className="shrink-0 text-navy"><Amt n={row.amount} /></b>
                 </div>
               ))}
             </div>
@@ -129,8 +133,8 @@ export default function ReportsScreen() {
             <p className="label">{t('day.upi')}</p>
             {r.unchecked.map((b) => (
               <div key={b.id} className="flex items-center justify-between gap-2">
-                <span className="text-navy font-bold text-[14px]">#{b.number} · {rupees(b.total)}</span>
-                <button type="button" className="chip !bg-emerald/10 !text-emerald-dark" onClick={() => act(() => upiArrived(b.id))}>✓ {t('day.arrived')}</button>
+                <span className="min-w-0 text-navy font-bold text-[14px]">#{b.number} · <Amt n={b.total} /></span>
+                <button type="button" className="chip !bg-emerald/10 !text-emerald-dark" onClick={async () => { if (await act(() => upiArrived(b.id))) say(t('said.upi', { amount: rupees(b.total) })); }}>✓ {t('day.arrived')}</button>
               </div>
             ))}
           </div>
@@ -143,8 +147,8 @@ export default function ReportsScreen() {
             {!r.bills.length && <p className="text-center text-slate-500">{t('day.noBills')}</p>}
             {r.bills.map((b) => (
               <button key={b.id} type="button" className="card !py-3 w-full flex justify-between text-left" onClick={() => setOpen({ kind: 'bill', id: b.id })}>
-                <span><b className="block text-navy">#{b.number} {b.customerName}</b><span className="text-slate-500 text-[12px]">{when(b.createdAt, language)} · {t(`pay.${b.payment}`)}</span></span>
-                <b className="text-navy">{rupees(b.total)}</b>
+                <span className="min-w-0"><b className="block text-navy">#{b.number} {b.customerName}</b><span className="text-slate-500 text-[12px]">{when(b.createdAt, language)} · {t(`pay.${b.payment}`)}</span></span>
+                <b className="shrink-0 text-navy"><Amt n={b.total} /></b>
               </button>
             ))}
           </div>

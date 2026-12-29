@@ -5,14 +5,17 @@ import Field from './Field.jsx';
 
 export function PersonForm({ person, onSaved, onCancel }) {
   const { act } = useShop();
-  const { t } = useLanguage();
+  const { t, say } = useLanguage();
   const [id] = useState(() => person?.id || newId());
   const [name, setName] = useState(person?.name || '');
   const [phone, setPhone] = useState(person?.phone || '');
 
   const save = async (e) => {
     e.preventDefault();
-    if (await act((shop) => saveCustomer(shop, { id, name, phone }))) onSaved(id);
+    if (await act((shop) => saveCustomer(shop, { id, name, phone }))) {
+      say(t('said.personSaved', { name: name.trim() }));
+      onSaved(id);
+    }
   };
 
   return (
