@@ -1,3 +1,8 @@
+/* Fonts are part of the app, so it looks the same without internet. */
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-display: swap; src: url('./assets/fonts/inter-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Baloo 2'; font-weight: 400 800; font-display: swap; src: url('./assets/fonts/baloo-2-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Baloo 2'; font-weight: 400 800; font-display: swap; src: url('./assets/fonts/baloo-2-devanagari-wght-normal.woff2') format('woff2'); unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09; }
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -7,16 +12,23 @@ html, body, #root { height: 100%; }
 body {
   margin: 0;
   background: #0F172A;
-  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Devanagari', sans-serif;
+  font-family: Inter, 'Baloo 2', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Devanagari', sans-serif;
   overscroll-behavior: none;
 }
 #root { display: flex; justify-content: center; align-items: center; }
 
 /* Full screen on a phone, a phone in the middle of a bigger screen. */
-.phone-frame { position: relative; width: 100%; max-width: 430px; height: 100%; height: 100dvh; overflow: hidden; background: #F8FAFC; }
+.phone-frame { position: relative; width: 100%; max-width: 430px; height: 100%; height: 100dvh; overflow: hidden; background: #FBF5E9; }
 /* A long name, word or amount wraps inside its box instead of pushing past the edge. */
 .phone-frame, .sheet { overflow-wrap: anywhere; }
 .big { font-size: clamp(22px, 9vw, 40px); line-height: 1.15; }
+/* Titles and money use the shop-board face. */
+h1, h2, .title, .big, .mid, .amt, .btn { font-family: 'Baloo 2', Inter, system-ui, sans-serif; }
+/* A number is never broken in the middle. A very long one gets smaller instead. */
+.amt { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.amt-long { font-size: .82em; }
+.big .amt-long { font-size: .66em; }
+.mid .amt-long { font-size: .8em; }
 .mid { font-size: clamp(17px, 5.6vw, 22px); }
 .card.grid { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 480px) {
@@ -29,12 +41,21 @@ body {
   /* A screen: fixed head, one scrolling body. */
   .screen { @apply flex flex-col h-full min-h-0 bg-surface-50; }
   .body { @apply flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4 scroll-hidden; }
-  .head { @apply bg-white px-5 pb-4 rounded-b-[28px] border-b border-surface-200 shadow-sm shrink-0; padding-top: max(16px, env(safe-area-inset-top)); }
+  .head { @apply relative px-5 pb-4 rounded-b-[28px] border-b border-surface-200 shadow-sm shrink-0; background: #FFFDF8; padding-top: calc(env(safe-area-inset-top, 0px) + 30px); }
+  /* The shop's striped awning: on every header, the first screens and the icon. */
+  .head::before, .awning { content: ''; display: block; height: 24px; background: repeating-linear-gradient(90deg, #F59E0B 0 28px, #0F2D44 28px 56px);
+    -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 9px) no-repeat, radial-gradient(14px 9px at 14px 0, #000 97%, #0000) 0 100% / 28px 9px repeat-x;
+    mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 9px) no-repeat, radial-gradient(14px 9px at 14px 0, #000 97%, #0000) 0 100% / 28px 9px repeat-x; }
+  .head::before { position: absolute; top: 0; left: 0; right: 0; height: calc(env(safe-area-inset-top, 0px) + 22px); }
+  .locked-bar ~ .head { padding-top: 30px; }
+  .locked-bar ~ .head::before { height: 22px; }
+  .awning { flex: none; width: 100%; }
+  .awning-dark { background: repeating-linear-gradient(90deg, #F59E0B 0 28px, #FFF1D2 28px 56px); height: calc(env(safe-area-inset-top, 0px) + 26px); }
   .title { @apply text-navy font-black text-[24px] leading-tight tracking-tight; }
-  .card { @apply bg-white rounded-[24px] p-4 border border-surface-200 shadow-sm; }
+  .card { @apply rounded-[24px] p-4 border border-surface-200 shadow-sm; background: #FFFDF8; }
   .label { @apply text-slate-500 text-xs font-black uppercase tracking-widest; }
   .btn { @apply flex items-center justify-center gap-2 w-full min-h-[52px] px-4 py-3 rounded-[20px] bg-navy text-white font-black text-[16px] leading-tight text-center active:scale-[.98] transition disabled:opacity-50; }
-  .btn-quiet { @apply bg-white text-navy border border-surface-200 shadow-sm; }
+  .btn-quiet { @apply bg-[#FFFDF8] text-navy border border-surface-200 shadow-sm; }
   .btn-red { @apply bg-rose-dark; }
   .btn-amber { @apply bg-amber text-navy; }
   .btn-green { @apply bg-emerald-dark; }
@@ -45,7 +66,7 @@ body {
   .seg { @apply flex gap-1.5 p-1.5 rounded-[22px] bg-surface-100; }
   .seg > button { @apply flex-1 min-w-0 min-h-[44px] rounded-[18px] text-[13px] font-bold text-slate-600 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 leading-tight; }
   .seg > button[aria-pressed='true'] { @apply bg-white text-navy shadow; }
-  .tour-ring { @apply relative z-50 ring-4 ring-amber rounded-[24px] bg-white; }
+  .tour-ring { @apply relative z-50 ring-4 ring-amber rounded-[24px] bg-surface-50; scroll-margin-top: 8px; }
 }
 
 .field { @apply block; }
@@ -66,12 +87,47 @@ body {
 .sheet-top h2 { @apply text-navy font-black text-[20px] leading-tight; }
 
 .toast-place { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(358px, calc(100% - 32px)); z-index: 90; pointer-events: none; }
-.toast { @apply bg-navy text-white text-sm font-semibold rounded-2xl px-4 py-3.5 shadow-2xl border border-white/10; }
+.toast { @apply block w-full text-left bg-navy text-white text-sm font-semibold rounded-2xl px-4 py-3.5 shadow-2xl border border-white/10; pointer-events: auto; overflow-wrap: anywhere; animation: drop .25s ease-out; }
 .toast-bad { @apply bg-rose-dark; }
+@media (min-width: 480px) { .toast-place { top: calc(28px + max(0px, (100dvh - 844px) / 2)); } }
+/* "New version" never covers Rush mode or the PIN pad. */
+body:has([data-rush], .pinpad) .update-note { display: none; }
 .problem { @apply phone-frame flex flex-col justify-center gap-4 p-6 text-center text-navy; }
 
-/* A short window, usually the keyboard: the room goes to what is being typed and chosen. */
-@media (max-height: 520px) { .tabs, .greeting, .pinned-total { display: none !important; } }
+/* A short window, usually the keyboard: the room goes to what is being typed and chosen.
+   The tab bar only leaves while typing, so a phone held sideways keeps it. */
+@media (max-height: 520px) {
+  .greeting, .pinned-total, .phone-frame:has(input:not([type='checkbox']):focus) .tabs { display: none !important; }
+  .head { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 8px; }
+  .head::before { height: calc(env(safe-area-inset-top, 0px) + 12px); }
+  .qb-head { padding-top: 6px !important; padding-bottom: 4px !important; }
+  .qb-chips { display: none !important; }
+  .qb-foot { display: flex; gap: 8px; padding-top: 6px !important; padding-bottom: 6px !important; }
+  .qb-foot > * { margin: 0 !important; }
+  .qb-foot > div { flex: none; gap: 4px; }
+  .qb-foot > div > button { min-width: 62px; font-size: 12px; }
+  .qb-foot > button { flex: 1; min-width: 0; min-height: 46px !important; padding: 4px 8px !important; font-size: 14px !important; }
+}
+/* A short phone: smaller pictures, so every button is on screen. */
+@media (max-height: 600px) {
+  .hero { padding-top: 8px !important; padding-bottom: 8px !important; }
+  .hero-logo { display: none !important; }
+  .hero h1 { font-size: 30px !important; margin-top: 2px !important; }
+  .hero > p:first-of-type { font-size: 24px !important; }
+  .welcome-sheet { padding-top: 10px !important; }
+  .welcome-sheet > * { margin-top: 6px !important; }
+  .welcome-sheet .btn { min-height: 46px !important; padding-top: 8px; padding-bottom: 8px; }
+  .tour-card { padding: 10px 14px !important; }
+  .tour-card h2 { font-size: 17px; }
+  .tour-card p { margin: 2px 0 6px; font-size: 14px; line-height: 1.3; }
+  .tour-card .btn { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+  .tour-card .link { min-height: 40px; }
+  .pinpad-box { padding: 12px !important; }
+  .pinpad-box .pinpad-lock { display: none; }
+  .pinpad-box .pin-key { min-height: 48px; }
+  .pinpad-box .pinpad-help { margin-bottom: 8px; }
+  .pinpad-box .btn { min-height: 44px; margin-top: 8px; padding-top: 6px; padding-bottom: 6px; }
+}
 @media (max-width: 359px) { .title { font-size: 20px; } }
 
 @keyframes slideInUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
@@ -86,11 +142,62 @@ body {
 @keyframes load { from { width: 8%; } to { width: 100%; } }
 .startup-progress-fill { animation: load 1.8s ease-out forwards; }
 
+@keyframes drop { from { transform: translateY(-12px); opacity: 0; } }
+
+/* Price tags on the shelf: a punched corner and a colour for each kind of item. */
+.tag { position: relative; background: var(--tint); border: 2px solid var(--tint); border-radius: 18px; clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%, 0 16px); }
+.tag::before { content: ''; position: absolute; left: 7px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: #FBF5E9; box-shadow: inset 0 1px 2px rgba(0,0,0,.35); }
+.tag-on { border-color: #0F2D44; box-shadow: inset 0 0 0 1px #0F2D44; }
+
+/* The printed slip after a sale: torn edges, fed out of the printer, then stamped. */
+.slip { position: relative; background: #FFFEFA; padding: 22px 16px; filter: drop-shadow(0 6px 10px rgba(15,45,68,.16)); }
+.slip::before, .slip::after { content: ''; position: absolute; left: 0; right: 0; height: 8px; background: linear-gradient(135deg, #FBF5E9 25%, #0000 25.5%) 0 0 / 14px 14px, linear-gradient(-135deg, #FBF5E9 25%, #0000 25.5%) 0 0 / 14px 14px; }
+.slip::before { top: 0; }
+.slip::after { bottom: 0; transform: rotate(180deg); }
+.slot { height: 10px; margin: 0 4px -18px; border-radius: 8px; background: #0F2D44; position: relative; z-index: 1; }
+.feed { overflow: hidden; padding: 0 8px 14px; margin: 0 -8px -14px; }
+.feed > .slip { animation: feed .8s cubic-bezier(.25,.8,.35,1) both; }
+@keyframes feed { from { transform: translateY(-100%); } }
+.stamp { position: absolute; right: 10px; top: 14px; padding: 2px 12px; border: 4px double currentColor; border-radius: 10px; font: 800 24px/1.3 'Baloo 2', Inter, sans-serif; letter-spacing: .06em; transform: rotate(-12deg); opacity: .85; pointer-events: none; animation: stamp .35s .8s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes stamp { from { transform: rotate(-12deg) scale(2.6); opacity: 0; } }
+
+/* Rush mode arrives like lightning. The flash is invisible when motion is off. */
+.bolt { position: absolute; inset: 0; z-index: 60; pointer-events: none; opacity: 0; background: #FBBF24; clip-path: polygon(62% 0, 20% 56%, 46% 56%, 34% 100%, 84% 38%, 56% 38%, 76% 0); animation: bolt .55s ease-out; }
+@keyframes bolt { 0% { opacity: 1; transform: translateY(-100%); } 35% { opacity: 1; transform: none; } 55% { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 50%, 100% 100%, 0 100%, 0 50%, 0 0); } 100% { opacity: 0; clip-path: polygon(0 0, 100% 0, 100% 50%, 100% 100%, 0 100%, 0 50%, 0 0); } }
+@keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } }
+.pop { display: inline-block; animation: pop .4s ease-out; }
+.fly { position: fixed; z-index: 80; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: #F59E0B; border: 3px solid #0F2D44; pointer-events: none; }
+
+/* Wide screens: the phone stands on a shop counter at night. */
+.stage { display: none; }
+@media (min-width: 1000px) {
+  .stage { display: grid; grid-template-columns: 1fr 390px 1fr; gap: 32px; position: fixed; inset: 0; padding: 40px clamp(20px, 4vw, 72px); color: #FFF6E0; pointer-events: none; z-index: -1;
+    background: radial-gradient(60% 45% at 50% 100%, rgba(245,158,11,.38), transparent 70%), radial-gradient(35% 60% at 50% 30%, rgba(255,214,130,.14), transparent 70%), #0B1A2A; }
+  .stage::before { content: ''; position: absolute; inset: 0 0 auto; height: 34px; background: repeating-linear-gradient(90deg, #F59E0B 0 56px, #FFF1D2 56px 112px);
+    -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% 18px no-repeat, radial-gradient(28px 16px at 28px 0, #000 98%, #0000) 0 100% / 56px 16px repeat-x;
+    mask: linear-gradient(#000 0 0) 0 0 / 100% 18px no-repeat, radial-gradient(28px 16px at 28px 0, #000 98%, #0000) 0 100% / 56px 16px repeat-x; }
+  /* the counter */
+  .stage::after { content: ''; position: absolute; inset: auto 0 0; height: 9%; background: linear-gradient(#8A5A2B, #4A2F17); border-top: 6px solid #C98F4E; z-index: -1; }
+  .stage > * { align-self: center; min-width: 0; }
+  .stage-name { font-family: 'Baloo 2', Inter, sans-serif; font-weight: 800; font-size: clamp(46px, 5.6vw, 108px); line-height: 1; color: #FBBF24; text-shadow: 0 0 36px rgba(245,158,11,.55); }
+  .stage-line { font-family: 'Baloo 2', Inter, sans-serif; font-weight: 700; font-size: clamp(22px, 2.1vw, 38px); line-height: 1.3; margin-top: 8px; }
+  .stage-sub { margin-top: 14px; font-size: clamp(14px, 1.1vw, 19px); color: #B9CBE0; max-width: 30ch; }
+  .stage-try { justify-self: end; width: 100%; max-width: 360px; display: grid; gap: 12px; }
+  .stage-try li { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); font-weight: 600; font-size: clamp(14px, 1.05vw, 17px); }
+  .stage-try li > b { flex: none; width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: #F59E0B; color: #0F2D44; font-size: 18px; }
+  .stage-qr { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 20px; background: #FFF6E0; color: #0F2D44; font-weight: 700; font-size: 14px; }
+  .stage-qr img { width: clamp(96px, 8vw, 140px); height: auto; border-radius: 10px; flex: none; }
+}
+
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 @media print {
   body { background: #fff; }
   body * { visibility: hidden; }
+  .stage, .stamp, .slot { display: none !important; }
+  .feed { overflow: visible; }
+  .slip { filter: none; }
+  .slip::before, .slip::after { display: none; }
   [data-print], [data-print] * { visibility: visible; }
   [data-print] { position: fixed; inset: 0 0 auto 0; box-shadow: none; }
   .phone-frame { height: auto; overflow: visible; box-shadow: none; }
