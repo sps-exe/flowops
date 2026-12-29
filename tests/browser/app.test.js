@@ -363,3 +363,18 @@ test('without any storage the sample still opens and says so', async () => {
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+// Rush can open by itself (at the chosen time) while the first tour is still on the billing screen.
+test('rush mode covers the billing screen, tour highlight included', async () => {
+  const { context, page, errors } = await visit();
+  await page.goto(url);
+  await page.getByRole('button', { name: /Try a sample shop/ }).click();
+  await tap(page, 'Skip');
+  await page.locator('.tour-ring').waitFor();
+  const box = await page.locator('.tour-ring').boundingBox();
+  await page.getByRole('button', { name: /Rush/ }).press('Enter');
+  await page.locator('[data-rush]').waitFor();
+  assert.ok(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-rush]'), [box.x + box.width / 2, box.y + box.height / 2]), 'something shows through rush mode');
+  assert.deepEqual(errors, []);
+  await context.close();
+});

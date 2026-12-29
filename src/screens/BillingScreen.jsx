@@ -171,7 +171,7 @@ export default function BillingScreen({ tourKey, onRush, locked, onUnlock, remin
   const count = draft.lines.length;
 
   return (
-    <div className="screen screen-enter relative">
+    <div className="screen screen-enter relative isolate">
       {locked && <button type="button" className="shrink-0 min-h-[44px] flex items-center justify-center gap-2 bg-rose-dark text-white text-[13px] font-bold py-2.5" style={{ paddingTop: 'max(10px, env(safe-area-inset-top))' }} onClick={onUnlock}><Lock size={15} />{t('pos.staff')}</button>}
       <header className={`head !pb-3 ${locked ? '!pt-3' : ''}`}>
         <div className="flex items-center gap-2">
