@@ -405,3 +405,25 @@ test('the open bill keeps its customer, Enter in search adds, Back closes the bi
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('a sideways phone keeps the tabs, a complaint stays on its own page, and every save is told', async () => {
+  const { context, page, errors } = await visit({ viewport: { width: 844, height: 390 } });
+  await page.goto(url);
+  await openSample(page);
+  await page.getByRole('navigation').waitFor();
+  await page.getByRole('searchbox', { name: /Search or scan/ }).focus();
+  assert.equal(await page.getByRole('navigation').isVisible(), false, 'tabs leave while typing');
+  await page.getByRole('searchbox', { name: /Search or scan/ }).blur();
+  await nav(page, 'Hisaab');
+  await page.getByRole('link', { name: /Write from register/ }).click();
+  await page.getByRole('button', { name: /Write it down/ }).click();
+  await page.locator('.toast-bad').waitFor();
+  await nav(page, 'Khata');
+  await page.locator('.toast-bad').waitFor({ state: 'detached', timeout: 1000 });
+  await page.getByRole('button', { name: 'New person' }).click();
+  await page.getByRole('dialog').getByLabel('Name').fill('Kavita');
+  await page.getByRole('dialog').getByRole('button', { name: /Save/ }).click();
+  await see(page, 'Kavita saved in khata');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
