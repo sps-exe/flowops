@@ -3,6 +3,7 @@ import { BarChart2, BookOpen, Package, Receipt, Settings } from 'lucide-react';
 import Field, { number } from './parts/Field.jsx';
 import { Guard } from './parts/Problem.jsx';
 import Sheet from './parts/Sheet.jsx';
+import Stage from './parts/Stage.jsx';
 import { PinPad } from './parts/ui.jsx';
 import useHash from './hooks/useHash.js';
 import { explain } from './utils/errors.js';
@@ -37,12 +38,14 @@ const later = (time, hours) => `${String(Number(time.slice(0, 2)) + hours).padSt
 
 // A forgotten helper PIN: the account password opens it. A shop without an account asks for something
 // the owner saved in it (their phone number, or else the shop name).
-function ForgotPin({ onDone, onClose }) {
+// `word` is missing only for a lock set by an older version, which keeps its old question.
+function ForgotPin({ word, onDone, onClose }) {
   const { shop, user, cloud } = useShop();
   const { t } = useLanguage();
   const [value, setValue] = useState('');
   const [wrong, setWrong] = useState('');
-  const phone = phoneDigits(shop.business.phone);
+  const phone = !word && phoneDigits(shop.business.phone);
+  const answer = word || shop.business.name;
   const submit = async (e) => {
     e.preventDefault();
     if (user) {
@@ -51,7 +54,7 @@ function ForgotPin({ onDone, onClose }) {
       } catch (error) {
         return setWrong(explain(error, t));
       }
-    } else if (phone ? phoneDigits(value) !== phone : value.trim().toLowerCase() !== shop.business.name.trim().toLowerCase()) {
+    } else if (phone ? phoneDigits(value) !== phone : value.trim().toLowerCase() !== answer.trim().toLowerCase()) {
       return setWrong(t('set.pinNotOwner'));
     }
     return onDone();
@@ -59,7 +62,7 @@ function ForgotPin({ onDone, onClose }) {
   return (
     <Sheet title={t('set.pinForgot')} onClose={onClose}>
       <form className="grid gap-3" onSubmit={submit}>
-        <Field label={t(user ? 'auth.password' : phone ? 'set.phone' : 'set.name')} value={value} onChange={(e) => setValue(e.target.value)} {...(user ? { type: 'password', autoComplete: 'current-password' } : phone ? { ...number, type: 'tel' } : {})} autoFocus />
+        <Field label={t(user ? 'auth.password' : word ? 'set.word' : phone ? 'set.phone' : 'set.name')} value={value} onChange={(e) => setValue(e.target.value)} {...(user ? { type: 'password', autoComplete: 'current-password' } : phone ? { ...number, type: 'tel' } : {})} autoFocus />
         {wrong && <p role="alert" className="text-rose-dark text-[14px] font-bold">{wrong}</p>}
         <button type="submit" className="btn">{t('set.pinRemove')}</button>
       </form>
@@ -99,6 +102,8 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
       const at = business.rushTime;
       const flag = `${lockKey}_rush`;
       if (!at || time < at || time >= later(at, 2) || store.get(flag) === dayKey()) return;
+      // A sheet, the PIN pad or the tour is open: Rush would come up behind or over it. Looks again in 20 s.
+      if (document.querySelector('dialog[open], [role=dialog]')) return;
       store.set(flag, dayKey());
       setRush(Date.now());
     };
@@ -122,13 +127,15 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
     return () => window.removeEventListener('storage', update);
   }, [lockKey]);
 
-  const lock = (next) => {
+  const lock = (next, word) => {
+    if (word) store.set(`${lockKey}_word`, word);
     store.set(lockKey, next);
     setPin(next);
     window.location.hash = 'bills';
   };
   const open = () => {
     store.remove(lockKey);
+    store.remove(`${lockKey}_word`);
     setPin(null);
     setUnlocking(false);
     setForgot(false);
@@ -173,7 +180,7 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
           />
         )}
       </div>
-      <nav className="tabs shrink-0 flex bg-white border-t border-surface-200 px-1" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <nav className="tabs shrink-0 flex bg-[#FFFDF8] border-t border-surface-200 px-1" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {TABS.filter(([tab]) => !locked || !hidden.includes(tab)).map(([tab, label, icon]) => {
           const Icon = icon;
           const active = screen === tab || (tab === 'reports' && screen === 'manual');
@@ -188,7 +195,7 @@ function Shell({ lockKey, onClose, onSignUp, cloudNote }) {
       </nav>
       {rush && <RushModeScreen start={rush} onExit={() => { setRush(null); say(t('rush.off')); }} />}
       {unlocking && <PinPad title={t('set.pinEnter')} help={t('set.pinHelp')} onPin={unlock} onClose={() => setUnlocking(false)} onForgot={() => { setUnlocking(false); setForgot(true); }} />}
-      {forgot && <ForgotPin onDone={open} onClose={() => setForgot(false)} />}
+      {forgot && <ForgotPin word={store.get(`${lockKey}_word`)} onDone={open} onClose={() => setForgot(false)} />}
     </main>
   );
 }
@@ -284,6 +291,7 @@ function useOnlineCopy(account, say, t) {
 function UpdateNote() {
   const { t } = useLanguage();
   const [worker, setWorker] = useState(null);
+  const [hidden, setHidden] = useState(false);
   useEffect(() => {
     if (!import.meta.env.PROD || !navigator.serviceWorker) return undefined;
     let registration;
@@ -299,15 +307,16 @@ function UpdateNote() {
     return () => document.removeEventListener('visibilitychange', check);
   }, []);
 
-  if (!worker) return null;
+  if (!worker || hidden) return null;
   const update = () => {
     navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
     worker.postMessage('update');
   };
   return (
-    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[95] w-[min(360px,calc(100%-24px))] flex items-center justify-between gap-3 rounded-2xl bg-navy text-white px-4 py-2 shadow-2xl">
-      <span className="text-sm font-bold">{t('update.ready')}</span>
+    <div className="update-note fixed top-3 left-1/2 -translate-x-1/2 z-[95] w-[min(360px,calc(100%-24px))] flex items-center justify-between gap-2 rounded-2xl bg-navy text-white pl-4 pr-2 py-2 shadow-2xl">
+      <span className="flex-1 min-w-0 text-sm font-bold">{t('update.ready')}</span>
       <button type="button" className="btn btn-amber !w-auto !min-h-[44px]" onClick={update}>{t('update.now')}</button>
+      <button type="button" className="icon-btn !bg-white/10 !text-white" aria-label={t('go.close')} onClick={() => setHidden(true)}>✕</button>
     </div>
   );
 }
@@ -375,7 +384,7 @@ function Street() {
     );
   }
 
-  return <>{page}<UpdateNote /></>;
+  return <>{page}<UpdateNote /><Stage /></>;
 }
 
 export default function App() {

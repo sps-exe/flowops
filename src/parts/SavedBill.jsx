@@ -3,6 +3,8 @@ import { Check, MessageCircle, Plus, Printer } from 'lucide-react';
 import useBluetoothPrinter from '../hooks/useBluetoothPrinter.js';
 import { useLanguage, useShop } from '../store/AppContext.jsx';
 import { rupees } from '../utils/money.js';
+import { useRoll } from '../utils/fx.js';
+import Amt from './Amt.jsx';
 import { canPrintSmall, receiptBytes } from '../utils/receipt.js';
 import { cancelBill, lineTotal, ShopError } from '../utils/shop.js';
 import { openWhatsApp } from '../utils/whatsapp.js';
@@ -10,6 +12,13 @@ import { Ask } from './Sheet.jsx';
 
 export function when(date, language, options = { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) {
   return new Date(date).toLocaleString(language === 'hi' ? 'hi-IN' : 'en-IN', options);
+}
+
+const STAMP = { Cash: ['stamp.paid', 'text-emerald-dark'], Card: ['stamp.paid', 'text-emerald-dark'], UPI: ['stamp.upi', 'text-amber-dark'], Khata: ['stamp.khata', 'text-rose-dark'] };
+
+// The total counts up once, while the slip prints.
+function CountUp({ n }) {
+  return <span aria-hidden="true"><Amt n={useRoll(n, 0)} /></span>;
 }
 
 const DONE = { Cash: 'bill.takeCash', UPI: 'bill.checkUpi', Card: 'bill.card', Khata: 'bill.inKhata' };
@@ -58,14 +67,17 @@ export default function SavedBill({ id, onClose, fresh }) {
         <div className="text-center" role="status">
           <div className="success-anim mx-auto w-20 h-20 rounded-full bg-emerald flex items-center justify-center mb-3"><Check size={40} className="text-white" strokeWidth={3} /></div>
           <h1 className="title">{t('bill.made')} #{bill.number}</h1>
-          <p className="text-emerald-dark font-black big">{rupees(bill.total)}</p>
+          <p className="text-emerald-dark font-black big"><CountUp n={bill.total} /></p>
           <p className="text-navy font-bold">{t(DONE[bill.payment], { amount: rupees(bill.total), name: bill.customerName })}</p>
         </div>
       )}
-      <div className="card" data-print>
+      {fresh && <div className="slot" aria-hidden="true" />}
+      <div className={fresh ? 'feed' : undefined}>
+      <div className={fresh ? 'slip' : 'card'} data-print>
         <div className="pb-3 mb-3 border-b border-dashed border-slate-300">
-          <p className="font-black text-navy text-lg">{business.name}</p>
-          <p className="text-slate-500 text-[12px]">{[business.location, business.phone, business.gst && `GSTIN ${business.gst}`].filter(Boolean).join(' · ')}</p>
+          {fresh && <span className={`stamp ${STAMP[bill.payment]?.[1]}`}>{t(STAMP[bill.payment]?.[0])}</span>}
+          <p className={`font-black text-navy text-lg ${fresh ? 'pr-24' : ''}`}>{business.name}</p>
+          <p className={`text-slate-500 text-[12px] ${fresh ? 'pr-24' : ''}`}>{[business.location, business.phone, business.gst && `GSTIN ${business.gst}`].filter(Boolean).join(' · ')}</p>
           <p className="text-slate-500 text-[13px]">{t('bill.title')} #{bill.number} · {when(bill.createdAt, language)}</p>
           {bill.customerName && <p className="text-navy font-bold text-[14px]">👤 {bill.customerName}</p>}
         </div>
@@ -73,19 +85,20 @@ export default function SavedBill({ id, onClose, fresh }) {
           {bill.items.map((i, n) => (
             <li key={n} className="flex justify-between gap-3 text-[14px]">
               <span className="text-slate-600 font-medium min-w-0">{i.name} <span className="text-slate-500">× {i.unit ? t.qty(i.qty, i.unit) : i.qty}</span></span>
-              <b className="text-navy shrink-0">{rupees(lineTotal(i))}</b>
+              <b className="text-navy shrink-0"><Amt n={lineTotal(i)} /></b>
             </li>
           ))}
-          {bill.gst > 0 && <li className="flex justify-between text-[14px] text-slate-500"><span>{t('pos.gst')}</span><b>{rupees(bill.gst)}</b></li>}
+          {bill.gst > 0 && <li className="flex justify-between text-[14px] text-slate-500"><span>{t('pos.gst')}</span><b><Amt n={bill.gst} /></b></li>}
         </ul>
-        <p className="flex justify-between border-t border-dashed border-slate-300 mt-3 pt-3 font-black text-navy text-lg"><span>{t('pos.total')}</span><span>{rupees(bill.total)}</span></p>
+        <p className="flex justify-between border-t border-dashed border-slate-300 mt-3 pt-3 font-black text-navy text-lg"><span>{t('pos.total')}</span><Amt n={bill.total} /></p>
         <p className="text-slate-500 text-[13px] font-bold">{t(`pay.${bill.payment}`)}</p>
+      </div>
       </div>
       {fresh && <p className="rounded-2xl bg-emerald/10 py-3 text-center text-emerald-dark font-bold">✓ {t('bill.stockUpdated')}</p>}
       {fresh && <button type="button" className="btn min-h-[58px]" onClick={onClose}><Plus size={20} />{t('bill.new')}</button>}
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" className="btn btn-quiet" onClick={send}><MessageCircle size={18} />{t('bill.send')}</button>
-        <button type="button" className="btn btn-quiet" onClick={() => window.print()}><Printer size={18} />{t('bill.print')}</button>
+        <button type="button" className="btn btn-quiet !px-2 !gap-1 !text-[15px]" onClick={send}><MessageCircle size={18} className="shrink-0" />{t('bill.send')}</button>
+        <button type="button" className="btn btn-quiet !px-2 !gap-1 !text-[15px]" onClick={() => window.print()}><Printer size={18} />{t('bill.print')}</button>
       </div>
       {printer.available && canPrintSmall(business, bill) && (
         <button type="button" className="btn btn-quiet" disabled={printer.busy} onClick={printSmall}><Printer size={18} />{t('bill.printer')}</button>

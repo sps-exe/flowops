@@ -130,13 +130,16 @@ function AddStock({ item, onClose }) {
 
 function SupplierForm({ supplier, onDone }) {
   const { act } = useShop();
-  const { t } = useLanguage();
+  const { t, say } = useLanguage();
   const [id] = useState(() => supplier?.id || newId());
   const [asking, setAsking] = useState(false);
   const [form, setForm] = useState({ name: supplier?.name || '', phone: supplier?.phone || '', items: supplier?.items || '', location: supplier?.location || '' });
   const save = async (e) => {
     e.preventDefault();
-    if (await act((latest) => saveSupplier(latest, { id, ...form }))) onDone();
+    if (await act((latest) => saveSupplier(latest, { id, ...form }))) {
+      say(t('said.supplierSaved', { name: form.name.trim() }), true);
+      onDone();
+    }
   };
   return (
     <form className="grid gap-3" onSubmit={save}>
@@ -145,7 +148,7 @@ function SupplierForm({ supplier, onDone }) {
       ))}
       <button type="submit" className="btn">{t('go.save')}</button>
       {supplier && <button type="button" className="link !text-rose-dark" onClick={() => setAsking(true)}>{t('sup.delete')}</button>}
-      {asking && <Ask question={t('sup.deleteAsk', { name: supplier.name })} onClose={() => setAsking(false)} onYes={async () => { if (await act(() => [{ list: 'suppliers', id, remove: true }])) onDone(); }} />}
+      {asking && <Ask question={t('sup.deleteAsk', { name: supplier.name })} onClose={() => setAsking(false)} onYes={async () => { if (await act(() => [{ list: 'suppliers', id, remove: true }])) { say(t('said.supplierDeleted', { name: supplier.name }), true); onDone(); } }} />}
     </form>
   );
 }
@@ -171,7 +174,7 @@ function More({ onClose }) {
       Object.assign(result, counts);
       return steps;
     });
-    if (saved) say([t('stock.itemsDone', result), result.barcodes && t('stock.barcodes', { n: result.barcodes })].filter(Boolean).join(' '), true);
+    if (saved) say([t('stock.itemsDone', { ...result, n: result.saved }), result.barcodes && t('stock.barcodes', { n: result.barcodes })].filter(Boolean).join(' '), true);
   };
 
   return (
@@ -197,7 +200,7 @@ function More({ onClose }) {
           <p className="label mt-2">{t('stock.excel')}</p>
           <p className="text-slate-500 text-[13px] -mt-2">{t('stock.excelNote')}</p>
           <div className="grid grid-cols-2 gap-3">
-            <button type="button" className="btn btn-quiet" onClick={() => download(`oneflow-items-${dayKey()}.csv`, itemsToCSV(shop.products))}>{t('stock.itemsOut')}</button>
+            <button type="button" className="btn btn-quiet" onClick={() => { download(`oneflow-items-${dayKey()}.csv`, itemsToCSV(shop.products)); say(t('said.download'), true); }}>{t('stock.itemsOut')}</button>
             <label className="btn btn-quiet cursor-pointer">{t('stock.itemsIn')}<input type="file" accept=".csv,text/csv" className="sr-only" onChange={bringIn} /></label>
           </div>
         </>
@@ -208,7 +211,7 @@ function More({ onClose }) {
 
 export default function InventoryScreen() {
   const { shop } = useShop();
-  const { t, language } = useLanguage();
+  const { t, language, say } = useLanguage();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [category, setCategory] = useState('');
@@ -240,7 +243,7 @@ export default function InventoryScreen() {
         // With items, Suppliers sits in the filter row and the list gets the space.
         extra={!shop.products.length && <button type="button" className="btn btn-quiet mt-3 !min-h-[44px] !text-[14px]" onClick={() => setOpen({ kind: 'more' })}><Truck size={18} />{t('stock.suppliers')}</button>}
       >
-        <button type="button" className="icon-btn" aria-label={t('stock.itemsOut')} onClick={() => download(`oneflow-items-${dayKey()}.csv`, itemsToCSV(shop.products))}><Download size={20} /></button>
+        <button type="button" className="icon-btn" aria-label={t('stock.itemsOut')} onClick={() => { download(`oneflow-items-${dayKey()}.csv`, itemsToCSV(shop.products)); say(t('said.download')); }}><Download size={20} /></button>
         <button type="button" className="icon-btn !bg-navy !text-white" aria-label={t('stock.new')} onClick={() => setOpen({ kind: 'item' })}><Plus size={22} /></button>
       </Head>
       <div className="body">

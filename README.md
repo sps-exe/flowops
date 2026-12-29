@@ -8,6 +8,10 @@ A phone app for small Indian shops. It makes bills, shows what is running out, a
 
 *The sample shop. Its name, items and numbers are made up.*
 
+![On a computer the app stands on a shop counter, with things to try and a QR code](docs/desktop.png)
+
+*On a computer: a shop counter at night, three things to try and a code that opens it on your phone.*
+
 ## Why
 
 In a small shop the sales, the stock and the credit book (khata) often live in a notebook and in the owner's head. At closing time it is hard to say what was sold, what to buy tomorrow and who still has to pay. The internet at the counter is not reliable either, so an app that needs it is no help.
@@ -15,13 +19,17 @@ In a small shop the sales, the stock and the credit book (khata) often live in a
 ## What it does
 
 - **Start:** pick English, Hindi or Hinglish, sign up with the shop's name, then a short setup with a ready list of common items and a three step tour
-- **Bill:** quick items, search or barcode, loose goods by weight or rupees, customer name, UPI, Cash, Khata or Card, optional 5% GST, WhatsApp and printed receipts
-- **Rush mode:** a dark full screen for making bills fast, with a timer, today's count and running-out warnings
+- **Bill:** quick items as coloured price tags, search or barcode, loose goods by weight or rupees, customer name, UPI, Cash, Khata or Card, optional 5% GST, a slip that prints out with a PAID, UPI or KHATA stamp, WhatsApp and printed receipts
+- **Rush mode:** a dark full screen for making bills fast, with a timer, the money taken in this rush, a bill streak, today's count and running-out warnings
 - **Khata:** who owes what, part payments, WhatsApp reminders and who to ask first
 - **Stock:** total, low and finished items, fast and slow movers, types, suppliers, reorder on WhatsApp and Excel (CSV) lists
 - **Hisaab:** profit, margin, daily goal, how people paid, best sellers, summary to WhatsApp or PDF
 - **Register:** type the sales, expenses and stock you wrote in a notebook
 - **Settings:** shop profile, helper lock with your own PIN, reminders and auto Rush mode (while the app is open), backup, reset
+
+## How it looks
+
+A striped shop awning sits on top of every screen and on the app icon. Items look like shelf price tags, each kind with its own colour and drawing. Every save says what happened. If the phone is set to reduce motion, nothing moves. The fonts (Baloo 2 and Inter, Open Font License) are part of the app, so it looks the same without internet.
 
 ## How it works
 

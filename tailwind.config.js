@@ -28,9 +28,9 @@ export default {
           dark: '#B91C1C',
         },
         surface: {
-          50: '#F8FAFC',
-          100: '#F1F5F9',
-          200: '#E2E8F0',
+          50: '#FBF5E9',
+          100: '#F4EBD9',
+          200: '#EADDC3',
           800: '#1E293B',
           900: '#0F172A',
         },
@@ -39,7 +39,7 @@ export default {
         bgGrey: '#F8FAFC',
       },
       fontFamily: {
-        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        sans: ['Inter', '"Baloo 2"', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
       },
       animation: {
         'pulse-slow': 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',

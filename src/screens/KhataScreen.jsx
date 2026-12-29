@@ -4,6 +4,7 @@ import Field, { number } from '../parts/Field.jsx';
 import { PersonForm } from '../parts/PersonForm.jsx';
 import Sheet, { Ask } from '../parts/Sheet.jsx';
 import SavedBill, { when } from '../parts/SavedBill.jsx';
+import Amt from '../parts/Amt.jsx';
 import { Head, initials } from '../parts/ui.jsx';
 import { useLanguage, useShop } from '../store/AppContext.jsx';
 import { readNumber, rupees, sum } from '../utils/money.js';
@@ -54,7 +55,7 @@ function Person({ person, onOpen }) {
       <div className="body">
         <div className="card text-center">
           <p className="label">{balance}</p>
-          <p className={`font-black big ${person.due > 0 ? 'text-rose-dark' : 'text-emerald-dark'}`}>{rupees(Math.abs(person.due))}</p>
+          <p className={`font-black big ${person.due > 0 ? 'text-rose-dark' : 'text-emerald-dark'}`}><Amt n={Math.abs(person.due)} /></p>
         </div>
         {person.due > 0 && <button type="button" className="btn btn-green min-h-[58px]" onClick={() => onOpen({ kind: 'take', person })}>💰 {t('khata.take')}</button>}
         {person.due > 0 && <button type="button" className="btn btn-quiet" onClick={remind}><MessageCircle size={18} />{t('khata.remind')}</button>}
@@ -76,9 +77,9 @@ function Person({ person, onOpen }) {
               const Row = bill ? 'button' : 'div';
               return (
                 <Row key={entry.id} type={bill ? 'button' : undefined} className="card !py-3 mb-2 w-full flex justify-between text-left" onClick={bill ? openBill : undefined}>
-                  <span><b className="block text-navy">{took ? t('khata.took', { n: entry.number }) : t('khata.gave')}</b><span className="text-slate-500 text-[12px]">{when(entry.at, language)}</span></span>
-                  <span className="flex items-center gap-2">
-                    <b className={took ? 'text-rose-dark' : 'text-emerald-dark'}>{took ? '+' : '−'}{rupees(entry.amount)}</b>
+                  <span className="min-w-0"><b className="block text-navy">{took ? t('khata.took', { n: entry.number }) : t('khata.gave')}</b><span className="text-slate-500 text-[12px]">{when(entry.at, language)}</span></span>
+                  <span className="shrink-0 flex items-center gap-2">
+                    <b className={`amt ${took ? 'text-rose-dark' : 'text-emerald-dark'}`}>{took ? '+' : '−'}{rupees(entry.amount)}</b>
                     {!took && !older && <button type="button" className="chip" onClick={() => onOpen({ kind: 'undo', person, entry })}>{t('khata.undo')}</button>}
                   </span>
                 </Row>
@@ -94,7 +95,7 @@ function Person({ person, onOpen }) {
 
 export default function KhataScreen({ id }) {
   const { shop, act } = useShop();
-  const { t, language } = useLanguage();
+  const { t, language, say } = useLanguage();
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(null);
   const person = shop.customers.find((c) => c.id === id);
@@ -122,14 +123,20 @@ export default function KhataScreen({ id }) {
           question={t('khata.deleteAsk', { name: open.person.name })} onClose={close}
           onYes={async () => {
             close();
-            if (await act((latest) => removeCustomer(latest, open.person.id))) window.location.hash = 'khata';
+            if (await act((latest) => removeCustomer(latest, open.person.id))) {
+              window.location.hash = 'khata';
+              say(t('said.personDeleted', { name: open.person.name }));
+            }
           }}
         />
       )}
       {open?.kind === 'undo' && (
         <Ask
           question={t('khata.undoAsk', { amount: rupees(open.entry.amount), name: open.person.name })} onClose={close}
-          onYes={() => { close(); act((latest) => undoPayment(latest, { customerId: open.person.id, id: open.entry.id })); }}
+          onYes={async () => {
+            close();
+            if (await act((latest) => undoPayment(latest, { customerId: open.person.id, id: open.entry.id }))) say(t('said.undone', { amount: rupees(open.entry.amount) }));
+          }}
         />
       )}
       {open?.kind === 'bill' && <Sheet title={t('bill.title')} onClose={close}><SavedBill id={open.id} onClose={close} /></Sheet>}
@@ -145,7 +152,7 @@ export default function KhataScreen({ id }) {
       <div className="body">
         <div className="rounded-[24px] bg-navy text-white p-5">
           <p className="text-blue-100 text-xs font-black uppercase tracking-widest">{t('khata.toCollect')}</p>
-          <p className="font-black big">{rupees(sum(owing.map((c) => c.due)))}</p>
+          <p className="font-black big"><Amt n={sum(owing.map((c) => c.due))} /></p>
           <p className="text-blue-100 text-[13px]">{owing.length ? t('khata.from', { n: owing.length }) : t('khata.clear')}</p>
         </div>
         {first && (
@@ -165,7 +172,7 @@ export default function KhataScreen({ id }) {
               {/* The amount drops under the name when the two do not fit side by side. */}
               <span className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-x-2">
                 <span className="flex-1 min-w-[7em]"><b className="block text-navy">{c.name}</b><span className="text-slate-500 text-[12px]">{c.phone}</span></span>
-                <b className={c.due > 0 ? 'text-rose-dark' : 'text-emerald-dark'}>{c.due ? rupees(c.due) : `✓ ${t('khata.settled')}`}</b>
+                <b className={c.due > 0 ? 'text-rose-dark' : 'text-emerald-dark'}>{c.due ? <Amt n={c.due} /> : `✓ ${t('khata.settled')}`}</b>
               </span>
             </a>
             {c.phone && <a className="icon-btn" href={`tel:${c.phone}`} aria-label={`${t('khata.call')} ${c.name}`}><Phone size={18} /></a>}

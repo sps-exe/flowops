@@ -4,6 +4,7 @@ import Field, { number } from '../parts/Field.jsx';
 import { Ask } from '../parts/Sheet.jsx';
 import { Head } from '../parts/ui.jsx';
 import { when } from '../parts/SavedBill.jsx';
+import Amt from '../parts/Amt.jsx';
 import { useLanguage, useShop } from '../store/AppContext.jsx';
 import { dayKey, periodOf } from '../utils/dates.js';
 import { readNumber, rupees, sum } from '../utils/money.js';
@@ -64,18 +65,22 @@ export default function ManualBridgeScreen() {
         </form>
         <div className="rounded-[24px] bg-navy text-white p-4">
           <p className="text-blue-100 text-xs font-black uppercase">{t('man.total')} · {t('man.count', { n: list.length })}</p>
-          <p className="flex flex-wrap gap-x-4 font-black text-[18px]">{TYPES.map(([key, icon]) => <span key={key}>{icon} {rupees(sum(list.filter((e) => e.type === key).map((e) => e.amount)))}</span>)}</p>
+          <p className="flex flex-wrap gap-x-4 font-black text-[18px]">{TYPES.map(([key, icon]) => <span key={key}>{icon} <Amt n={sum(list.filter((e) => e.type === key).map((e) => e.amount))} /></span>)}</p>
         </div>
         {!list.length && <p className="text-center text-slate-500">{t('man.none')}</p>}
         {list.map((entry) => (
           <div key={entry.id} className="card !p-3 flex items-center gap-3">
             <span className="text-2xl" aria-hidden="true">{TYPES.find(([key]) => key === entry.type)?.[1]}</span>
-            <span className="flex-1 min-w-0"><b className="block text-navy">{entry.description || t(`man.${entry.type}`)}</b><span className="block text-slate-500 text-[12px]">{t(`man.${entry.type}`)} · {when(entry.createdAt, language, { hour: 'numeric', minute: '2-digit' })}</span><b className="block text-navy">{rupees(entry.amount)}</b></span>
+            <span className="flex-1 min-w-0"><b className="block text-navy">{entry.description || t(`man.${entry.type}`)}</b><span className="block text-slate-500 text-[12px]">{t(`man.${entry.type}`)} · {when(entry.createdAt, language, { hour: 'numeric', minute: '2-digit' })}</span><b className="block text-navy"><Amt n={entry.amount} /></b></span>
             <button type="button" className="icon-btn !text-rose-dark" aria-label={t('man.removeAsk')} onClick={() => setRemoving(entry)}><Trash2 size={18} /></button>
           </div>
         ))}
       </div>
-      {removing && <Ask question={t('man.removeAsk')} onClose={() => setRemoving(null)} onYes={() => { act((latest) => removeEntry(latest, removing.id)); setRemoving(null); }} />}
+      {removing && <Ask question={t('man.removeAsk')} onClose={() => setRemoving(null)} onYes={async () => {
+        const gone = removing;
+        setRemoving(null);
+        if (await act((latest) => removeEntry(latest, gone.id))) say(t('said.entryRemoved', { amount: rupees(gone.amount) }));
+      }} />}
     </div>
   );
 }

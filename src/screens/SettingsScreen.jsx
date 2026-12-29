@@ -54,16 +54,34 @@ function NewPin({ onPin, onClose }) {
   const { t } = useLanguage();
   const [first, setFirst] = useState('');
   const [missed, setMissed] = useState(false);
+  const [done, setDone] = useState('');
+  const [word, setWord] = useState('');
+  const { user } = useShop();
   const typed = (pin) => {
     if (!first) {
       setMissed(false);
       setFirst(pin);
-    } else if (pin === first) onPin(pin);
+    } else if (pin === first) {
+      // An account owner proves it with the password. Without one, a word the helper has not seen.
+      if (user) onPin(pin);
+      else setDone(pin);
+    }
     else {
       setMissed(true);
       setFirst('');
     }
   };
+  if (done) {
+    return (
+      <Sheet title={t('set.word')} onClose={onClose}>
+        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (word.trim()) onPin(done, word.trim()); }}>
+          <p className="text-slate-600">{t('set.wordHelp')}</p>
+          <Field label={t('set.word')} value={word} onChange={(e) => setWord(e.target.value)} maxLength={40} autoComplete="off" autoFocus />
+          <button type="submit" className="btn" disabled={!word.trim()}>{t('set.lock')}</button>
+        </form>
+      </Sheet>
+    );
+  }
   return <PinPad key={first ? 'again' : 'new'} title={t(first ? 'set.pinAgain' : 'set.pinNew')} help={t('set.accessNote')} error={missed ? t('set.pinNoMatch') : ''} onPin={typed} onClose={onClose} />;
 }
 
@@ -84,7 +102,8 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
   const [open, setOpen] = useState(null);
   const close = () => setOpen(null);
   const { business } = shop;
-  const prefs = (set) => act(() => savePrefs(set));
+  const prefs = async (set, message) => { if (await act(() => savePrefs(set))) say(message); };
+  const turned = (on, label) => t(on ? 'said.on' : 'said.off', { name: t(label) });
   const peak = busiestHour(shop);
   const storageKey = localKey || kind;
 
@@ -94,6 +113,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
     try {
       const all = user && !localKey ? { ...shop, ...await cloud.readWholeShop(user.uid) } : shop;
       download(`oneflow-${dayKey()}.json`, JSON.stringify({ app: 'OneFlow', shop: all }), 'application/json');
+      say(t('said.download'));
     } catch (error) {
       sayError(error);
     }
@@ -140,6 +160,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
     try {
       const old = JSON.parse(oldRecords);
       download(`oneflow-old-version-${dayKey()}.json`, JSON.stringify({ app: 'OneFlow', shop: readShop({ ...old, bills: old.recentBills }) }), 'application/json');
+      say(t('said.download'));
     } catch (error) {
       sayError(error);
     }
@@ -188,9 +209,9 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
         </Card>
 
         <Card icon={Bell} title={t('set.alerts')}>
-          <Toggle label={t('set.lowAlerts')} note={t('set.lowAlertsNote')} value={business.lowAlerts !== 'off'} onChange={(on) => prefs({ lowAlerts: on ? '' : 'off' })} />
-          <TimeSwitch label={t('set.eod')} value={business.eodTime} fallback="21:00" onChange={(eodTime) => { askNotify(); prefs({ eodTime }); }} />
-          <TimeSwitch label={t('set.autoRush')} value={business.rushTime} fallback="10:00" onChange={(rushTime) => prefs({ rushTime })} />
+          <Toggle label={t('set.lowAlerts')} note={t('set.lowAlertsNote')} value={business.lowAlerts !== 'off'} onChange={(on) => prefs({ lowAlerts: on ? '' : 'off' }, turned(on, 'set.lowAlerts'))} />
+          <TimeSwitch label={t('set.eod')} value={business.eodTime} fallback="21:00" onChange={(eodTime) => { askNotify(); prefs({ eodTime }, turned(eodTime, 'set.eod')); }} />
+          <TimeSwitch label={t('set.autoRush')} value={business.rushTime} fallback="10:00" onChange={(rushTime) => prefs({ rushTime }, turned(rushTime, 'set.autoRush'))} />
           <p className="text-slate-500 text-[12px]">{t('set.openOnly')}</p>
           <p className="flex justify-between gap-3 text-[14px] text-navy font-bold"><span>⏰ {t('set.peak')}</span><span className="text-right">{peak === null ? t('set.peakNone') : `${when(new Date(2000, 0, 1, peak), language, { hour: 'numeric' })} – ${when(new Date(2000, 0, 1, peak + 1), language, { hour: 'numeric' })}`}</span></p>
         </Card>
@@ -227,7 +248,7 @@ export default function SettingsScreen({ onLock, onClose, onSignUp, onTour, clou
       </div>
 
       {open?.kind === 'profile' && <EditProfile onClose={close} />}
-      {open?.kind === 'lock' && <NewPin onClose={close} onPin={(pin) => { close(); onLock(pin); }} />}
+      {open?.kind === 'lock' && <NewPin onClose={close} onPin={(pin, word) => { close(); onLock(pin, word); }} />}
       {open?.kind === 'out' && <Ask question={t('set.signOutAsk')} onYes={signOut} onClose={close} />}
       {open?.kind === 'reset' && <Ask question={t('set.resetAsk')} onYes={reset} onClose={close} />}
       {open?.kind === 'restore' && <Ask question={t('set.restoreAsk', { items: open.shop.products.length, bills: open.shop.bills.length, people: open.shop.customers.length })} onYes={() => { close(); replace(open.shop, 'set.restored'); }} onClose={close} />}
